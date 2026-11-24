@@ -10466,3 +10466,51 @@ pushback"_.
   If Google still requires it, the reply asks which level and what it should cover, and promises
   it before the deadline. Nothing paid has been agreed. If it comes to that, the decision is the
   user's: pay a lab every year, or stay unverified with the warning screen and the 100-user cap.
+
+## 2026-11-24 — Google: the CASA assessment applies to local clients too
+
+Asked: _"i got a mail from google again for the api access please check and revert as to what they
+are saying now ?"_
+
+### Notes
+
+- **Google answered the 21 November question on 2026-11-24, 07:51 IST, in the same thread, and the
+  answer is yes.** In full: _"every app that requests access to restricted scope is now required
+  to go through a security assessment validated by an ADA-authorized lab. This includes local
+  client applications and Google Workspace add-ons."_ The rest is links. It does not say which
+  level applies or what the assessment should cover for an app with no server, both of which the
+  reply had asked. The 20 November email stands for that: AL1, by **17 February 2027**, and every
+  year after.
+- **It is a template.** Flectar Mail, another local mail client, was sent the same two sentences
+  after "almost two months" (its issue 114, 2026-10-22). So nobody weighed Halcyon's architecture:
+  the rule goes by scope, and `https://mail.google.com/` is restricted. Google's restricted-scope
+  guide still says _"on servers"_, and the team that decides does not read it that way. A second
+  pushback would have nothing new to say, and none was sent.
+- **What the assessment is, as read today** in Google's Security Assessment article and FAQ and
+  on the App Defense Alliance's pages:
+  - Google charges nothing. The price is agreed between the developer and the lab.
+  - Revalidation is yearly, and is _"a complete test of your application whether you have made
+    any changes or not"_.
+  - The free Tier 2 self-scan that Google's FAQ still mentions is marked **deprecated** on the
+    Alliance's own page, so a lab is the only route.
+  - The Alliance describes CASA as a standard for _"web applications and web-accessible APIs"_.
+    Nothing read says how a lab assesses a desktop app with no backend. That is a question to put
+    to the lab before paying it.
+  - Nine labs are authorised: Bishop Fox, DEKRA, Eydle, Leviathan Security, NetSentries,
+    NowSecure (mobile only), Prescient Security, TAC Security and ValueMentor. The list shows no
+    prices.
+- **Prices are still unconfirmed.** TAC Security's portal refused an automated read (403). Search
+  results put its one-off AL1 plans at $675 and $855 as listed in September 2026, which replaces
+  the $540 noted on 21 November, but neither figure was read from TAC's own page. Secusy
+  advertises $499–599 and is **not** on the Alliance's list of authorised labs, so a letter from
+  it may not count.
+- **Not doing it leaves the app where it is today**: published, unverified, behind Google's
+  warning screen, and limited to 100 users for the life of the project, a cap Google says
+  _"cannot be reset or changed"_. What Google does with an open request once 17 February passes
+  is not stated on any page read.
+- **The cap is on Google's sign-in, not on Gmail.** A Google address added through "Other Mail
+  Account" with an app password uses no OAuth client and counts against nothing; the code already
+  treats such an account as Gmail (`sync/folders.rs`, `mail/attachment_policy.rs`). It needs
+  2-Step Verification on the user's account and is a worse first run, so it is a fallback for
+  whoever arrives after the hundredth, not a replacement.
+- **Nothing was sent and nothing was paid.** The decision is the user's, as on 21 November.
