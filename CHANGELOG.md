@@ -10470,7 +10470,18 @@ pushback"_.
 ## 2026-11-24 — Google: the CASA assessment applies to local clients too
 
 Asked: _"i got a mail from google again for the api access please check and revert as to what they
-are saying now ?"_
+are saying now ?"_, then _"do this in mean while"_ about an enquiry to TAC Security, and _"will
+the app password work for free ?"_
+
+### Incidents
+
+- **The first answer said Halcyon "already handles" a Gmail address with an app password. It does
+  not.** The claim was read off two code comments that describe such an account
+  (`sync/folders.rs`, `mail/attachment_policy.rs`); the wizard that would have to create one was
+  not opened until the user asked whether the route was free. The 2026-09-16 entry says it in
+  plain words: _"Google app passwords are still not offered"_. Corrected in the same session and
+  before anything was built on it. The first version of this entry, commit `8335e67`, carries
+  the wrong claim.
 
 ### Notes
 
@@ -10508,9 +10519,25 @@ are saying now ?"_
   warning screen, and limited to 100 users for the life of the project, a cap Google says
   _"cannot be reset or changed"_. What Google does with an open request once 17 February passes
   is not stated on any page read.
-- **The cap is on Google's sign-in, not on Gmail.** A Google address added through "Other Mail
-  Account" with an app password uses no OAuth client and counts against nothing; the code already
-  treats such an account as Gmail (`sync/folders.rs`, `mail/attachment_policy.rs`). It needs
-  2-Step Verification on the user's account and is a worse first run, so it is a fallback for
-  whoever arrives after the hundredth, not a replacement.
+- **The cap is on Google's sign-in, not on Gmail, but Halcyon does not offer the way round it.**
+  - An app password uses no OAuth client. It needs no verification and no assessment, counts
+    against no cap, and costs nothing: Google does not charge for one.
+  - It needs 2-Step Verification on the user's account, and is unavailable under Advanced
+    Protection or where a Workspace admin has turned it off.
+  - In Halcyon the core would take one, and the rest of the app recognises Gmail by its server.
+    But `account_discover` answers `gmail.com` and `googlemail.com` with the Google provider and
+    the wizard switches to it, so a Gmail address typed under "Other Mail Account" is sent to
+    Google's sign-in. That is unchanged since 2026-09-16.
+  - Offering it means a wizard change and a Store update. It has never been tried against Gmail,
+    and it was not asked for today.
+- **An enquiry to TAC Security is drafted, not sent.** It is in the developer contact's Gmail
+  drafts, to `google@tacsecurity.com` with `casasupport@tacsecurity.com` copied. Both addresses
+  come from search results quoting TAC's FAQ and terms pages, which refuse automated reads, so
+  neither was confirmed on the page. It describes the app and asks:
+  - whether and how TAC assesses a desktop app with no backend, and what it scans;
+  - which CASA requirements apply to one;
+  - what the developer has to supply;
+  - the price of each AL1 plan, and of the yearly revalidation;
+  - the time to a Letter of Validation, and whether TAC sends it to Google;
+  - whether anything would move the app to AL2.
 - **Nothing was sent and nothing was paid.** The decision is the user's, as on 21 November.
