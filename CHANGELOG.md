@@ -10467,11 +10467,80 @@ pushback"_.
   it before the deadline. Nothing paid has been agreed. If it comes to that, the decision is the
   user's: pay a lab every year, or stay unverified with the warning screen and the 100-user cap.
 
-## 2026-11-24 — Google: the CASA assessment applies to local clients too
+## 2026-11-24 — Google: the CASA assessment applies to local clients too; Gmail by app password
 
 Asked: _"i got a mail from google again for the api access please check and revert as to what they
 are saying now ?"_, then _"do this in mean while"_ about an enquiry to TAC Security, and _"will
-the app password work for free ?"_
+the app password work for free ?"_. Then _"send the mail in draft . and fix this"_, quoting the
+two lines that said the assistant sends every Gmail address to Google's sign-in.
+
+### Added
+
+- **A Google account can be added with an app password.** docs/05 §2 has listed it since the
+  start as the third way round Google's verification, and the 2026-09-16 entry left it as _"a
+  product decision, left for when it is wanted"_. It is wanted now: Google has confirmed the
+  yearly assessment applies, and without it the browser sign-in stops at a hundred users for
+  the life of the project. An app password asks Google nothing about Halcyon.
+  - **Where it is offered.** On Google's address step, under the note about the browser:
+    _Use an App Password Instead_. That is the step someone is put back on when Google turns
+    the browser sign-in away. It is also on the provider step of a build that carries no
+    sign-in application, beside _Open Settings_: there Continue is disabled for Google, so the
+    address step cannot be reached at all, and that build has the most use for it.
+  - **What the step shows.** The title still says _Add Your Google Account_. The box is
+    labelled _App Password_, and under it: this is not the Google password, where one is made,
+    that it is 16 letters, and that the account needs 2-Step Verification. _Open in browser_
+    opens `myaccount.google.com/apppasswords`. _Sign In with Google Instead_ goes back, and is
+    left out where the build has no application to sign in with.
+  - **What is saved.** An Other account on `imap.gmail.com` and `smtp.gmail.com`, with the app
+    password in Credential Manager. Not a Google account with a password: `account_test` and
+    re-authentication go by the provider, and a Google row means a token to them. Sync goes by
+    the server's own capabilities, and the three places that ask "is this Gmail?" already ask
+    the host as well (`sync::folders::is_gmail`, `sends_through_gmail`, the window's
+    `isGmail`). Change Password in the account's settings works for it as for any password
+    account.
+  - **No server form.** The servers come from the core in a new `ProviderInfo.appPassword`
+    (`AppPasswordRoute`: the note and Google's two servers), so the window holds no copy of
+    them. The assistant goes from the address straight to the test.
+  - **The address is not looked up on this step.** The lookup's answer for a Gmail address is
+    "switch to Google's sign-in", which is the choice the user has just made the other way. The
+    reducer ignores an answer already on its way.
+- **`provider_open_setup` takes `appPassword`**, and opens the provider's app-password page.
+  The address is still the core's: the window sends the provider and the kind.
+- **Tests.** Ten for the flow as a reducer, seven through the sheet
+  (`tests/unit/assistantAppPassword.test.tsx`), two end to end, and in the core: the route,
+  the host test, the password's spaces, and the refusal messages.
+
+### Changed
+
+- **An app password loses its spaces on the way to Google.** Google shows one as four groups
+  of four letters, and that is what gets pasted. `password_secret` drops whitespace when the
+  incoming server is Google's, for the test, the add and Change Password alike. Anywhere else
+  a password goes exactly as typed, since a passphrase is made of spaces. Whether Google would
+  have accepted the spaces was not tried.
+- **A password Google refuses is explained as one, on both servers.** Google answers the
+  account's own password, a revoked app password and a mistyped one with the same _"Invalid
+  credentials"_, and the report said to check the spelling. It now says an app password is the
+  only password Google takes here, where one is made, and what it needs. By host, because the
+  account is stored as Other; a refused token still gets the wrong-account message.
+- **"Application-specific password required" no longer says a password will not work.** That
+  was true while the browser was the only way in. It now names both ways.
+
+### Verified
+
+- **Against Google's own servers, the refusal only.** The real connection test, with a
+  password Google does not take, for an address that cannot exist so that nobody's account
+  saw a failed sign-in. Both halves connected and were encrypted, on the servers the route
+  names. IMAP answered `a2 NO [AUTHENTICATIONFAILED] Invalid credentials (Failure)` and SMTP
+  `535-5.7.8 Username and Password not accepted`, and both got the new explanation. Run from a
+  throwaway `tests/zz_*.rs`, deleted afterwards.
+- **`npm run verify` is clean**: 53 unit test files, 183 end-to-end tests and 1,195 Rust tests,
+  none failing.
+- **In a browser, light and dark.** The four new states were photographed in both. Choosing
+  Google on the provider step of a build with no application moves nothing: the tile and the
+  sheet measured the same before and after, the second button sharing _Open Settings_' row.
+- **Not verified: an account actually added.** That needs a real app password, which only the
+  owner of a Google account can create. Nor was any of this seen in the real window: the
+  user's installed Halcyon was running, and the two cannot run at once.
 
 ### Incidents
 
@@ -10528,16 +10597,31 @@ the app password work for free ?"_
     But `account_discover` answers `gmail.com` and `googlemail.com` with the Google provider and
     the wizard switches to it, so a Gmail address typed under "Other Mail Account" is sent to
     Google's sign-in. That is unchanged since 2026-09-16.
-  - Offering it means a wizard change and a Store update. It has never been tried against Gmail,
-    and it was not asked for today.
-- **An enquiry to TAC Security is drafted, not sent.** It is in the developer contact's Gmail
-  drafts, to `google@tacsecurity.com` with `casasupport@tacsecurity.com` copied. Both addresses
-  come from search results quoting TAC's FAQ and terms pages, which refuse automated reads, so
-  neither was confirmed on the page. It describes the app and asks:
+  - Offering it meant a wizard change, which was then asked for and is under Added above, and
+    a Store update, which is still to come.
+- **The enquiry to TAC Security went at 22:15 IST**, from the developer contact's Gmail, to
+  `google@tacsecurity.com` with `casasupport@tacsecurity.com` copied. Both addresses came from
+  search results quoting TAC's FAQ and terms pages, which refuse automated reads; both answered
+  automatically within a second, so both are real. It describes the app and asks:
   - whether and how TAC assesses a desktop app with no backend, and what it scans;
   - which CASA requirements apply to one;
   - what the developer has to supply;
   - the price of each AL1 plan, and of the yearly revalidation;
   - the time to a Letter of Validation, and whether TAC sends it to Google;
   - whether anything would move the app to AL2.
-- **Nothing was sent and nothing was paid.** The decision is the user's, as on 21 November.
+- **TAC's automatic replies give its prices, in its own words.** Three arrived: an
+  acknowledgement, and two copies of a price list that agree on the two plans that matter.
+  - **Basic, $675**: one assessment, two rounds of revalidation, 1–3 weeks.
+  - **Premium, $855**: one assessment, unlimited revalidation, 1–3 weeks.
+  - The Enterprise plans differ between the two copies ($3,600 or $4,500 for AL1, $4,500 or
+    $5,400 for AL2), and are not what Google asked for.
+  - **AL1 is evidence, not a scan**: _"Upload evidence for all 48 security checks and our team
+    will begin the review."_ At AL2 the lab tests the implementation itself.
+  - Support was closed on 24 November; a person is to answer in its hours, 1:30 am to 2:00 pm
+    EST on weekdays. None of the six questions is answered yet.
+- **Nothing was paid, and nothing more was sent to Google.** The decision is the user's, as on
+  21 November.
+- **Still to do for the app password**: add an account with a real one, in the real window;
+  then the Store update that carries it. The privacy policy's Google section describes only
+  the browser sign-in, and wants a sentence about this route when that update ships. It was
+  left alone today, since the published copy is what Google is reviewing.

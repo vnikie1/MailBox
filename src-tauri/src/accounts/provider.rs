@@ -176,6 +176,19 @@ impl Provider {
         matches!(self, Provider::Google)
     }
 
+    /// Where this provider issues app passwords, when it takes one in place of its browser
+    /// sign-in. docs/05 §2's third mitigation.
+    ///
+    /// Google alone. Microsoft has switched basic authentication off, so there is nothing an app
+    /// password could sign in to; iCloud and Yahoo take nothing but one, and their setup notes
+    /// say so.
+    pub fn app_password_url(self) -> Option<&'static str> {
+        match self {
+            Provider::Google => Some("https://myaccount.google.com/apppasswords"),
+            _ => None,
+        }
+    }
+
     /// How many connections this provider tolerates. docs/05 §5.
     ///
     /// Yahoo and AOL throttle aggressively, and being throttled looks to a user exactly like
@@ -186,6 +199,39 @@ impl Provider {
             _ => 3,
         }
     }
+}
+
+/// Whether a host is one of Google's mail servers.
+///
+/// An account can be Gmail without its provider saying so: a Google address added with an app
+/// password is stored as `Other` on these hosts.
+pub fn is_google_host(host: &str) -> bool {
+    let host = host.trim().trim_end_matches('.').to_ascii_lowercase();
+
+    matches!(
+        host.as_str(),
+        "imap.gmail.com" | "imap.googlemail.com" | "smtp.gmail.com" | "smtp.googlemail.com"
+    )
+}
+
+/// A provider's other way in: an app password in place of its browser sign-in.
+///
+/// The browser sign-in depends on what the provider thinks of the application asking — Google
+/// caps an unverified one at a hundred users for life — and an app password depends on none of
+/// it. An account added this way is an ordinary password account on the provider's own servers.
+/// It is stored as `Other`, and everything that treats Gmail differently already finds it by
+/// its host: `sync::folders::is_gmail`, `mail::attachment_policy::sends_through_gmail`, and the
+/// window's `isGmail`.
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[ts(export)]
+#[serde(rename_all = "camelCase")]
+pub struct AppPasswordRoute {
+    /// What the user has to do at the provider first. Shown under the password box.
+    pub note: String,
+    /// The servers such an account connects to, which are the provider's own. Sent to the
+    /// window so that it has no copy of them to fall out of step.
+    pub imap: ServerSettings,
+    pub smtp: ServerSettings,
 }
 
 /// What the UI needs to describe a provider, including the guidance docs/05 says is the
@@ -212,6 +258,8 @@ pub struct ProviderInfo {
     /// of leaving it blank for Google is a token refresh failing an hour later with a
     /// message about the sign-in being rejected.
     pub requires_client_secret: bool,
+    /// Set where the provider also takes an app password in place of its browser sign-in.
+    pub app_password: Option<AppPasswordRoute>,
 }
 
 pub fn describe(provider: Provider, has_oauth_client: bool) -> ProviderInfo {
@@ -257,6 +305,22 @@ pub fn describe(provider: Provider, has_oauth_client: bool) -> ProviderInfo {
         Provider::Other => ("Other Mail Account", None, None),
     };
 
+    let app_password = provider.app_password_url().and_then(|_| {
+        let (imap, smtp) = provider.servers()?;
+
+        Some(AppPasswordRoute {
+            // Google is the only provider with a route, so the note may name it. The four
+            // things it has to say: this is not the Google password, where one is made, what
+            // it looks like, and the setting without which Google does not offer the page.
+            note: "Google takes an app password here, not your Google password. Create one \
+                   for Halcyon at myaccount.google.com/apppasswords and paste its 16 letters. \
+                   Your Google account must have 2-Step Verification turned on."
+                .to_string(),
+            imap,
+            smtp,
+        })
+    });
+
     ProviderInfo {
         id: provider.id().to_string(),
         display_name: display_name.to_string(),
@@ -266,6 +330,7 @@ pub fn describe(provider: Provider, has_oauth_client: bool) -> ProviderInfo {
         setup_url,
         needs_oauth_client: provider.auth_kind() == AuthKind::OAuth2 && !has_oauth_client,
         requires_client_secret: provider.requires_client_secret(),
+        app_password,
     }
 }
 
@@ -404,6 +469,54 @@ mod tests {
         assert!(describe(Provider::Google, true).requires_client_secret);
         assert!(!describe(Provider::Microsoft, true).requires_client_secret);
         assert!(!describe(Provider::ICloud, true).requires_client_secret);
+    }
+
+    #[test]
+    fn google_alone_offers_an_app_password_and_on_its_own_servers() {
+        // docs/05 §2's third mitigation. The route has to carry Google's own servers: the
+        // account is saved as Other, and Other takes its servers from the window.
+        let route = describe(Provider::Google, true)
+            .app_password
+            .expect("Google takes an app password");
+
+        assert_eq!(route.imap.host, "imap.gmail.com");
+        assert_eq!(route.smtp.host, "smtp.gmail.com");
+        assert!(route.note.contains("app password"), "{}", route.note);
+        assert!(route.note.contains("2-Step Verification"), "{}", route.note);
+        assert!(
+            route.note.contains("not your Google password"),
+            "it must say which password this is not: {}",
+            route.note
+        );
+
+        // The route does not depend on a sign-in application, which is the point of it.
+        assert!(describe(Provider::Google, false).app_password.is_some());
+
+        // Microsoft has no basic authentication left to use one with, and the password
+        // providers have nothing to be an alternative to.
+        for provider in [
+            Provider::Microsoft,
+            Provider::ICloud,
+            Provider::Yahoo,
+            Provider::Other,
+        ] {
+            assert!(
+                describe(provider, true).app_password.is_none(),
+                "{provider:?}"
+            );
+            assert!(provider.app_password_url().is_none(), "{provider:?}");
+        }
+    }
+
+    #[test]
+    fn googles_mail_hosts_are_recognised_however_they_are_written() {
+        assert!(is_google_host("imap.gmail.com"));
+        assert!(is_google_host("SMTP.Gmail.com"));
+        assert!(is_google_host(" imap.googlemail.com. "));
+
+        assert!(!is_google_host("imap.gmail.com.example.test"));
+        assert!(!is_google_host("gmail.com"));
+        assert!(!is_google_host("imap.mail.me.com"));
     }
 
     #[test]

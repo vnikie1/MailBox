@@ -20,6 +20,11 @@ const google: ProviderInfo = {
   setupUrl: null,
   needsOauthClient: false,
   requiresClientSecret: true,
+  appPassword: {
+    note: 'Google takes an app password here, not your Google password.',
+    imap: { host: 'imap.gmail.com', port: 993, security: 'tls' },
+    smtp: { host: 'smtp.gmail.com', port: 587, security: 'startTls' },
+  },
 }
 
 const icloud: ProviderInfo = {
@@ -31,6 +36,7 @@ const icloud: ProviderInfo = {
   setupUrl: 'https://appleid.apple.com/account/manage',
   needsOauthClient: false,
   requiresClientSecret: false,
+  appPassword: null,
 }
 
 const other: ProviderInfo = {
@@ -42,6 +48,7 @@ const other: ProviderInfo = {
   setupUrl: null,
   needsOauthClient: false,
   requiresClientSecret: false,
+  appPassword: null,
 }
 
 function report(ok: boolean): DiagnosticReport {
@@ -224,6 +231,122 @@ describe('the assistant flow', () => {
 
     expect(state.imap).toBeNull()
     expect(state.discovery).toBeNull()
+  })
+})
+
+describe('an app password in place of the browser sign-in', () => {
+  // docs/05 §2's third mitigation. Google caps an unverified application at a hundred users for
+  // life, and until this existed the assistant sent every Gmail address to that sign-in.
+
+  /** Google chosen, on the address step, then the app password asked for. */
+  function withAppPassword(): AssistantState {
+    return reduce(atIdentity(google), { type: 'useAppPassword', other })
+  }
+
+  it('becomes a password account on the provider’s own servers', () => {
+    const state = withAppPassword()
+
+    // Saved as Other, which is what everything that looks for Gmail by its host expects.
+    expect(state.provider?.id).toBe('other')
+    expect(state.appPasswordFor?.id).toBe('google')
+    // The servers come from the provider's route, in the form the core takes back.
+    expect(state.imap).toEqual({ host: 'imap.gmail.com', port: 993, security: 'tls' })
+    expect(state.smtp).toEqual({ host: 'smtp.gmail.com', port: 587, security: 'starttls' })
+    // The address already typed is kept.
+    expect(state.email).toBe('ada@example.test')
+  })
+
+  it('asks for the password, and for no servers', () => {
+    let state = withAppPassword()
+    expect(canContinue(state)).toBe(false)
+
+    state = reduce(state, { type: 'edit', field: 'password', value: 'abcd efgh ijkl mnop' })
+    expect(canContinue(state)).toBe(true)
+    // Other normally stops at the server form. These servers are not a question.
+    expect(reduce(state, { type: 'continue' }).step).toBe('testing')
+  })
+
+  it('is not undone by a lookup that says the address is Google’s', () => {
+    // The lookup's answer for a Gmail address is "switch to Google", which is the choice the
+    // user has just made the other way. One in flight when the button is pressed lands here.
+    const state = reduce(withAppPassword(), {
+      type: 'discovered',
+      provider: google,
+      discovery: {
+        imap: { host: 'imap.gmail.com', port: 993, security: 'tls' },
+        smtp: { host: 'smtp.gmail.com', port: 587, security: 'startTls' },
+        source: 'known',
+        explanation: "Halcyon knows this provider's servers.",
+        needsConfirmation: false,
+        suggestedProvider: 'google',
+      },
+    })
+
+    expect(state.provider?.id).toBe('other')
+    expect(state.appPasswordFor?.id).toBe('google')
+    expect(state.imap?.host).toBe('imap.gmail.com')
+  })
+
+  it('still says whose account it is', () => {
+    expect(titleFor(withAppPassword())).toBe('Add Your Google Account')
+  })
+
+  it('can be swapped back for the browser sign-in', () => {
+    const state = reduce(withAppPassword(), { type: 'useBrowserSignIn' })
+
+    expect(state.provider?.id).toBe('google')
+    expect(state.appPasswordFor).toBeNull()
+    // Google's own servers again, which the core supplies.
+    expect(state.imap).toBeNull()
+    expect(state.smtp).toBeNull()
+    expect(state.step).toBe('identity')
+  })
+
+  it('goes back to the tile that was chosen, not to Other', () => {
+    const state = reduce(withAppPassword(), { type: 'back' })
+
+    expect(state.step).toBe('provider')
+    expect(state.provider?.id).toBe('google')
+    expect(state.appPasswordFor).toBeNull()
+  })
+
+  it('is forgotten when another provider is picked', () => {
+    const state = reduce(withAppPassword(), { type: 'pickProvider', provider: icloud })
+
+    expect(state.appPasswordFor).toBeNull()
+    expect(state.imap).toBeNull()
+  })
+
+  it('is reachable from the provider step, where a build with no application is stuck', () => {
+    // Continue is disabled for a provider with no sign-in application, so the address step —
+    // and the button on it — cannot be reached. An app password needs no application.
+    const stuck = reduce(INITIAL, {
+      type: 'pickProvider',
+      provider: { ...google, needsOauthClient: true },
+    })
+    expect(canContinue(stuck)).toBe(false)
+
+    const state = reduce(stuck, { type: 'useAppPassword', other })
+    expect(state.step).toBe('identity')
+    expect(state.provider?.id).toBe('other')
+  })
+
+  it('is not offered by a provider that has no such route', () => {
+    // iCloud's password *is* an app password; Microsoft takes none.
+    const state = atIdentity(icloud)
+
+    expect(reduce(state, { type: 'useAppPassword', other })).toBe(state)
+  })
+
+  it('keeps the route through a failed test, so the password can be corrected', () => {
+    let state = reduce(withAppPassword(), { type: 'edit', field: 'password', value: 'wrong' })
+    state = reduce(state, { type: 'tested', report: report(false) })
+    state = reduce(state, { type: 'continue' })
+
+    expect(state.step).toBe('identity')
+    expect(state.appPasswordFor?.id).toBe('google')
+    expect(state.imap?.host).toBe('imap.gmail.com')
+    expect(state.password).toBe('wrong')
   })
 })
 

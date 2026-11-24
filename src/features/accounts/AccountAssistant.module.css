@@ -124,6 +124,14 @@
   margin: 0;
 }
 
+/* Two plain buttons side by side. They have no surface, so the gap is what separates them. */
+.noteActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-3) var(--sp-8);
+  align-items: center;
+}
+
 /* ------------------------------------------------------------------ servers step */
 
 .fieldset {

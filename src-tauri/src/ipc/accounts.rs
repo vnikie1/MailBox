@@ -346,6 +346,20 @@ fn servers_for(
     }
 }
 
+/// The password as it goes to the server.
+///
+/// Google shows an app password as four groups of four letters, and that is how it gets pasted.
+/// The spaces are not part of it. An app password is also the only password Google's servers
+/// take, so on those hosts whitespace is dropped; anywhere else a password is the user's own
+/// and goes as typed.
+fn password_secret(imap: &ServerSettings, password: String) -> Secret {
+    if provider::is_google_host(&imap.host) {
+        Secret::new(password.split_whitespace().collect::<String>())
+    } else {
+        Secret::new(password)
+    }
+}
+
 /// Tests a connection without saving anything.
 ///
 /// The password arrives here, is used, and is dropped. It is never written, never logged and
@@ -365,9 +379,10 @@ pub async fn account_test(
 
     let attempt = match provider.auth_kind() {
         AuthKind::Password => {
-            Attempt::Password(Secret::new(password.ok_or_else(|| {
-                bad_request("A password is needed to test this account.")
-            })?))
+            let password = password
+                .ok_or_else(|| bad_request("A password is needed to test this account."))?;
+
+            Attempt::Password(password_secret(&imap, password))
         }
         AuthKind::OAuth2 => {
             // An OAuth account is tested with the token it already has, which means it must
@@ -486,7 +501,7 @@ pub async fn account_add_password(
 
     // Tested before anything is written. An account row that cannot connect is worse than
     // no row: it appears in the sidebar, fails silently, and the user has to work out why.
-    let secret = Secret::new(password);
+    let secret = password_secret(&imap, password);
     let report = verify::run(
         &email,
         provider,
@@ -952,7 +967,7 @@ pub async fn account_set_password(
         return Err(bad_request("This account has no servers configured."));
     };
 
-    let secret = Secret::new(password);
+    let secret = password_secret(&imap, password);
     let report = verify::run(
         &account.email,
         provider,
@@ -1110,19 +1125,22 @@ pub async fn oauth_client_set(
 }
 
 /// Opens a provider's own setup page — Apple's app-specific password page, Yahoo's account
-/// security page — in the system browser.
+/// security page — in the system browser. With `app_password`, the page where the provider
+/// issues app passwords instead: Google's, for an account added that way.
 ///
 /// The URL comes from the provider table in this crate, never from the caller: a command
 /// that opened an arbitrary URL on request would be a way for a hostile message to launch a
 /// browser at anything it liked.
 #[tauri::command]
-pub async fn provider_open_setup(provider: String) -> Response<()> {
+pub async fn provider_open_setup(provider: String, app_password: Option<bool>) -> Response<()> {
     let provider = resolve(&provider)?;
 
-    let info = provider::describe(provider, true);
-    let url = info
-        .setup_url
-        .ok_or_else(|| bad_request("That provider has no setup page."))?;
+    let url = if app_password.unwrap_or(false) {
+        provider.app_password_url().map(str::to_string)
+    } else {
+        provider::describe(provider, true).setup_url
+    }
+    .ok_or_else(|| bad_request("That provider has no setup page."))?;
 
     open_in_browser(&url).map_err(|error| {
         tracing::warn!(%error, "could not open the browser");
@@ -1389,5 +1407,33 @@ mod server_tests {
         assert_eq!(imap.host, "mail.example.test");
 
         assert!(servers_for(Provider::Other, None, None).is_err());
+    }
+
+    #[test]
+    fn an_app_password_goes_to_google_without_the_spaces_it_is_shown_with() {
+        // Google displays "abcd efgh ijkl mnop", and that is what is on the clipboard.
+        let (imap, _) = servers_for(
+            Provider::Other,
+            Some(input("imap.gmail.com")),
+            Some(input("smtp.gmail.com")),
+        )
+        .expect("servers");
+
+        let secret = password_secret(&imap, " abcd efgh ijkl mnop\n".into());
+        assert_eq!(secret.expose(), "abcdefghijklmnop");
+    }
+
+    #[test]
+    fn a_password_anywhere_else_goes_exactly_as_typed() {
+        // A space is a legal character in a password, and a passphrase is made of them.
+        let (imap, _) = servers_for(
+            Provider::Other,
+            Some(input("mail.example.test")),
+            Some(input("smtp.example.test")),
+        )
+        .expect("servers");
+
+        let secret = password_secret(&imap, "correct horse battery ".into());
+        assert_eq!(secret.expose(), "correct horse battery ");
     }
 }

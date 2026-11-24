@@ -468,14 +468,18 @@ export async function oauthClientSet(
   })
 }
 
-export async function providerOpenSetup(provider: string): Promise<void> {
+/**
+ * Opens a provider's setup page in the browser, or with `appPassword` the page where it issues
+ * app passwords. Which page is the core's to say: only the provider and the kind go over.
+ */
+export async function providerOpenSetup(provider: string, appPassword = false): Promise<void> {
   if (!runningInTauri) {
     // A browser can open its own tab, and doing the real thing is better than refusing.
-    const url = browser.providerSetupUrl(provider)
+    const url = browser.providerSetupUrl(provider, appPassword)
     if (url !== null) window.open(url, '_blank', 'noopener,noreferrer')
     return
   }
-  await invoke('provider_open_setup', { provider })
+  await invoke('provider_open_setup', { provider, appPassword })
 }
 
 export async function onAccountsChanged(handler: () => void): Promise<UnlistenFn> {

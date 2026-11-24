@@ -2,6 +2,7 @@ import type { DiagnosticReport } from '@/lib/generated/DiagnosticReport'
 import type { DiscoveryResult } from '@/lib/generated/DiscoveryResult'
 import type { ProviderInfo } from '@/lib/generated/ProviderInfo'
 import type { ServerInput } from '@/lib/generated/ServerInput'
+import type { ServerSettings } from '@/lib/generated/ServerSettings'
 
 /**
  * The account assistant's flow, as data. docs/04 Phase 4.
@@ -21,6 +22,15 @@ export type StepName = 'provider' | 'identity' | 'servers' | 'testing' | 'report
 export interface AssistantState {
   step: StepName
   provider: ProviderInfo | null
+  /**
+   * The provider whose app password is being used in place of its browser sign-in, or null.
+   *
+   * Google, in practice. While this is set `provider` is Other and the servers are the ones this
+   * provider's route names, because that is what the account is: a password account on Google's
+   * servers. Everything downstream — the password box, the test, the save — then follows from
+   * `provider` as it does for any other password account, and only the wording asks this.
+   */
+  appPasswordFor: ProviderInfo | null
   displayName: string
   email: string
   password: string
@@ -37,6 +47,7 @@ export interface AssistantState {
 export const INITIAL: AssistantState = {
   step: 'provider',
   provider: null,
+  appPasswordFor: null,
   displayName: '',
   email: '',
   password: '',
@@ -50,6 +61,9 @@ export const INITIAL: AssistantState = {
 
 export type Action =
   | { type: 'pickProvider'; provider: ProviderInfo }
+  /** Swap the chosen provider's browser sign-in for its app password. `other` is the Other provider. */
+  | { type: 'useAppPassword'; other: ProviderInfo }
+  | { type: 'useBrowserSignIn' }
   | { type: 'edit'; field: 'displayName' | 'email' | 'password'; value: string }
   | { type: 'editServer'; which: 'imap' | 'smtp'; patch: Partial<ServerInput> }
   | { type: 'discovered'; discovery: DiscoveryResult | null; provider?: ProviderInfo | undefined }
@@ -64,6 +78,26 @@ export type Action =
 
 const DEFAULT_IMAP: ServerInput = { host: '', port: 993, security: 'tls' }
 const DEFAULT_SMTP: ServerInput = { host: '', port: 587, security: 'starttls' }
+
+/** A server as the core describes it, in the form the core takes back. */
+function toInput(server: ServerSettings): ServerInput {
+  return { ...server, security: server.security === 'startTls' ? 'starttls' : 'tls' }
+}
+
+/** Back from a provider's app password to its browser sign-in, with its own servers again. */
+function leaveAppPassword(state: AssistantState): AssistantState {
+  if (state.appPasswordFor === null) return state
+
+  return {
+    ...state,
+    provider: state.appPasswordFor,
+    appPasswordFor: null,
+    imap: null,
+    smtp: null,
+    discovery: null,
+    error: null,
+  }
+}
 
 /** A cheap shape check, not a validator. Anything stricter rejects addresses that work. */
 export function looksLikeEmail(value: string): boolean {
@@ -111,6 +145,8 @@ export function canContinue(state: AssistantState): boolean {
  * user would be asking a question the app already knows the answer to.
  */
 function afterIdentity(state: AssistantState): StepName {
+  // An app password goes to its provider's own servers, which came with the route.
+  if (state.appPasswordFor !== null) return 'testing'
   if (state.provider?.needsManualSetup === true) return 'servers'
   if (state.discovery?.needsConfirmation === true) return 'servers'
   return 'testing'
@@ -122,6 +158,7 @@ export function reduce(state: AssistantState, action: Action): AssistantState {
       return {
         ...state,
         provider: action.provider,
+        appPasswordFor: null,
         // Server fields are cleared rather than kept: carrying imap.gmail.com over into a
         // Yahoo account is a confusing failure that looks like the app being wrong.
         imap: action.provider.needsManualSetup ? DEFAULT_IMAP : null,
@@ -130,6 +167,34 @@ export function reduce(state: AssistantState, action: Action): AssistantState {
         report: null,
         error: null,
       }
+
+    // docs/05 §2's third mitigation. Google's browser sign-in depends on what Google thinks of
+    // the application asking: an unverified one is capped at a hundred users, for life. An app
+    // password asks Google nothing about Halcyon.
+    //
+    // From the provider step as well as the address step, because a build with no sign-in
+    // application cannot get past the provider step for Google at all, and that is the build
+    // with the most use for this.
+    case 'useAppPassword': {
+      const route = state.provider?.appPassword ?? null
+      if (state.provider === null || route === null) return state
+      if (state.step !== 'provider' && state.step !== 'identity') return state
+
+      return {
+        ...state,
+        step: 'identity',
+        appPasswordFor: state.provider,
+        provider: action.other,
+        imap: toInput(route.imap),
+        smtp: toInput(route.smtp),
+        discovery: null,
+        report: null,
+        error: null,
+      }
+    }
+
+    case 'useBrowserSignIn':
+      return leaveAppPassword(state)
 
     case 'edit':
       return { ...state, [action.field]: action.value, error: null }
@@ -141,6 +206,11 @@ export function reduce(state: AssistantState, action: Action): AssistantState {
     }
 
     case 'discovered': {
+      // An app password's servers are its provider's, whatever a lookup of the address says —
+      // and the lookup's usual answer for such an address is "this is Google, sign in with
+      // Google", which is the choice the user has just made the other way.
+      if (state.appPasswordFor !== null) return state
+
       const provider = action.provider ?? state.provider
 
       // Only an Other account takes its servers from a lookup. iCloud and Yahoo serve a custom
@@ -158,18 +228,8 @@ export function reduce(state: AssistantState, action: Action): AssistantState {
         discovery: action.discovery,
         // Prefilled from the lookup, and still editable — a probed result is a guess, and
         // `needsConfirmation` is what puts the user in front of it.
-        imap: action.discovery
-          ? {
-              ...action.discovery.imap,
-              security: action.discovery.imap.security === 'startTls' ? 'starttls' : 'tls',
-            }
-          : state.imap,
-        smtp: action.discovery
-          ? {
-              ...action.discovery.smtp,
-              security: action.discovery.smtp.security === 'startTls' ? 'starttls' : 'tls',
-            }
-          : state.smtp,
+        imap: action.discovery ? toInput(action.discovery.imap) : state.imap,
+        smtp: action.discovery ? toInput(action.discovery.smtp) : state.smtp,
       }
     }
 
@@ -198,7 +258,9 @@ export function reduce(state: AssistantState, action: Action): AssistantState {
     case 'back':
       switch (state.step) {
         case 'identity':
-          return { ...state, step: 'provider', error: null }
+          // Back to the tile that was chosen. Left on Other, the provider step would show a
+          // choice the user never made.
+          return { ...leaveAppPassword(state), step: 'provider', error: null }
         case 'servers':
           return { ...state, step: 'identity', error: null }
         case 'report':
@@ -248,13 +310,15 @@ export function titleFor(state: AssistantState): string {
   switch (state.step) {
     case 'provider':
       return 'Choose a Mail Account Provider'
-    case 'identity':
-      if (state.provider === null) return 'Add an Account'
+    case 'identity': {
+      // Named for the provider the user chose. An account added with Google's app password is
+      // still their Google account, whatever it is saved as.
+      const named = state.appPasswordFor ?? state.provider
+      if (named === null) return 'Add an Account'
       // "Other Mail Account" already ends in the word, and "Add Your Other Mail Account
       // Account" is what the obvious template produces. Seen in the running app.
-      return state.provider.id === 'other'
-        ? 'Add a Mail Account'
-        : `Add Your ${state.provider.displayName} Account`
+      return named.id === 'other' ? 'Add a Mail Account' : `Add Your ${named.displayName} Account`
+    }
     case 'servers':
       return 'Incoming and Outgoing Servers'
     case 'testing':

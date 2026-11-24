@@ -1059,6 +1059,11 @@ const PROVIDER_SETUP: Record<string, string> = {
   yahoo: 'https://login.yahoo.com/account/security',
 }
 
+/** Mirrors `Provider::app_password_url`. */
+const PROVIDER_APP_PASSWORD: Record<string, string> = {
+  google: 'https://myaccount.google.com/apppasswords',
+}
+
 /** Mirrors `accounts::provider::describe`, which is a table rather than behaviour. */
 export function providersList(): ProviderInfo[] {
   return [
@@ -1071,6 +1076,11 @@ export function providersList(): ProviderInfo[] {
       setupUrl: null,
       needsOauthClient: !oauthClients.has('google') && !builtinClient('google'),
       requiresClientSecret: true,
+      appPassword: {
+        note: 'Google takes an app password here, not your Google password. Create one for Halcyon at myaccount.google.com/apppasswords and paste its 16 letters. Your Google account must have 2-Step Verification turned on.',
+        imap: { host: 'imap.gmail.com', port: 993, security: 'tls' },
+        smtp: { host: 'smtp.gmail.com', port: 587, security: 'startTls' },
+      },
     },
     {
       id: 'microsoft',
@@ -1082,6 +1092,7 @@ export function providersList(): ProviderInfo[] {
       setupUrl: null,
       needsOauthClient: !oauthClients.has('microsoft') && !builtinClient('microsoft'),
       requiresClientSecret: false,
+      appPassword: null,
     },
     {
       id: 'icloud',
@@ -1093,6 +1104,7 @@ export function providersList(): ProviderInfo[] {
       setupUrl: PROVIDER_SETUP.icloud ?? null,
       needsOauthClient: false,
       requiresClientSecret: false,
+      appPassword: null,
     },
     {
       id: 'yahoo',
@@ -1104,6 +1116,7 @@ export function providersList(): ProviderInfo[] {
       setupUrl: PROVIDER_SETUP.yahoo ?? null,
       needsOauthClient: false,
       requiresClientSecret: false,
+      appPassword: null,
     },
     {
       id: 'other',
@@ -1114,6 +1127,7 @@ export function providersList(): ProviderInfo[] {
       setupUrl: null,
       needsOauthClient: false,
       requiresClientSecret: false,
+      appPassword: null,
     },
   ]
 }
@@ -1356,6 +1370,6 @@ export function oauthClientSet(provider: string, clientId: string): void {
   else oauthClients.set(provider, clientId.trim())
 }
 
-export function providerSetupUrl(provider: string): string | null {
-  return PROVIDER_SETUP[provider] ?? null
+export function providerSetupUrl(provider: string, appPassword = false): string | null {
+  return (appPassword ? PROVIDER_APP_PASSWORD : PROVIDER_SETUP)[provider] ?? null
 }

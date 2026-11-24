@@ -284,9 +284,12 @@ fn diagnose(provider: Provider, response: &str, is_smtp: bool) -> String {
     }
 
     // ---- Google, docs/05 §2 ------------------------------------------------------------
+    // What Google answers when it is given the account's own password. It used to be told
+    // that no password would work, which stopped being true when app passwords were offered.
     if text.contains("application-specific password") {
-        return "This Google account has two-step verification turned on, so a password will \
-                not work. Sign in with the Google option instead."
+        return "Google will not take this account's own password here. It has two-step \
+                verification turned on, so it needs an app password: create one at \
+                myaccount.google.com/apppasswords, or sign in with the Google option instead."
             .into();
     }
 
@@ -347,23 +350,37 @@ fn generic_remedy(text: &str, is_smtp: bool) -> String {
 /// browser signed in to a different account than the one being added (M24, 2026-11-14 audit).
 /// Anything more specific `diagnose` finds — a tenant with IMAP turned off, a rate limit — is
 /// as true of a token as of a password, and is kept.
+///
+/// A password refused by one of Google's servers gets its own answer too. An app password is
+/// the only password those servers take, and they refuse everything else — the account's own
+/// password where two-step verification is off, an app password since revoked, one mistyped —
+/// with the same "Invalid credentials". Told to check the password, someone retypes their
+/// Google password until they give up. By `host` rather than by provider, because such an
+/// account is stored as `Other`.
 fn refused_remedy(
     provider: Provider,
     email: &str,
+    host: &str,
     response: &str,
     is_smtp: bool,
     attempt: &Attempt,
 ) -> String {
     let diagnosed = diagnose(provider, response, is_smtp);
+    let nothing_specific = diagnosed == generic_remedy(&response.to_ascii_lowercase(), is_smtp);
 
     match attempt {
-        Attempt::OAuth { .. }
-            if diagnosed == generic_remedy(&response.to_ascii_lowercase(), is_smtp) =>
-        {
+        Attempt::OAuth { .. } if nothing_specific => {
             format!(
                 "The sign-in was not accepted for {email}. If a different account was chosen in \
                  the browser, start again and choose {email}."
             )
+        }
+        Attempt::Password(_) if nothing_specific && super::provider::is_google_host(host) => {
+            "Google did not accept that password. It takes an app password here, not your \
+             Google password: 16 letters created at myaccount.google.com/apppasswords, which \
+             needs 2-Step Verification turned on for the account. If the app password is \
+             right, check the address."
+                .into()
         }
         _ => diagnosed,
     }
@@ -745,7 +762,14 @@ async fn check_imap(
         report.failed(
             SIGN_IN,
             "The server rejected the sign-in.",
-            Some(refused_remedy(provider, email, &response, false, attempt)),
+            Some(refused_remedy(
+                provider,
+                email,
+                &server.host,
+                &response,
+                false,
+                attempt,
+            )),
             Some(redact_command_echo(&response)),
             started,
         );
@@ -990,7 +1014,14 @@ async fn check_smtp(
         report.failed(
             SIGN_IN,
             "The outgoing server rejected the sign-in.",
-            Some(refused_remedy(provider, email, &response, true, attempt)),
+            Some(refused_remedy(
+                provider,
+                email,
+                &server.host,
+                &response,
+                true,
+                attempt,
+            )),
             Some(redact_command_echo(&response)),
             started,
         );
@@ -1103,7 +1134,7 @@ mod tests {
     }
 
     #[test]
-    fn a_google_account_with_two_step_is_sent_to_oauth_not_told_to_retype_its_password() {
+    fn a_google_account_with_two_step_is_told_its_two_ways_in_not_to_retype_its_password() {
         let remedy = diagnose(
             Provider::Google,
             "NO [ALERT] Application-specific password required",
@@ -1112,6 +1143,53 @@ mod tests {
 
         assert!(remedy.contains("two-step"), "{remedy}");
         assert!(remedy.contains("Google option"), "{remedy}");
+        // And the other way in, which this used to say did not exist.
+        assert!(remedy.contains("app password"), "{remedy}");
+        assert!(
+            remedy.contains("myaccount.google.com/apppasswords"),
+            "{remedy}"
+        );
+    }
+
+    #[test]
+    fn a_password_google_refuses_is_explained_as_an_app_password_not_a_typo() {
+        // Stored as Other, so it is the host that says this is Google. Both halves, in the
+        // words each of Google's servers uses.
+        let password = Attempt::Password(Secret::new("x"));
+
+        let imap = refused_remedy(
+            Provider::Other,
+            "ada@gmail.com",
+            "imap.gmail.com",
+            "a2 NO [AUTHENTICATIONFAILED] Invalid credentials (Failure)",
+            false,
+            &password,
+        );
+        assert!(imap.contains("app password"), "{imap}");
+        assert!(imap.contains("not your Google password"), "{imap}");
+        assert!(imap.contains("2-Step Verification"), "{imap}");
+
+        let smtp = refused_remedy(
+            Provider::Other,
+            "ada@gmail.com",
+            "smtp.gmail.com",
+            "535-5.7.8 Username and Password not accepted.\r\n535 5.7.8 Learn more\r\n",
+            true,
+            &password,
+        );
+        assert_eq!(smtp, imap);
+
+        // Something more specific is still said first: a rate limit is not a wrong password
+        // on Google's servers either.
+        let throttled = refused_remedy(
+            Provider::Other,
+            "ada@gmail.com",
+            "imap.gmail.com",
+            "a2 NO [UNAVAILABLE] Too many simultaneous connections",
+            false,
+            &password,
+        );
+        assert!(throttled.contains("few minutes"), "{throttled}");
     }
 
     #[test]
@@ -1497,7 +1575,16 @@ mod sign_in_tests {
         };
         let refusal = "a2 NO [AUTHENTICATIONFAILED] Invalid credentials (Failure)";
 
-        let said = refused_remedy(Provider::Google, "ada@gmail.com", refusal, false, &oauth);
+        // On Google's own server, where a refused *password* now has an answer of its own: a
+        // token must not be given it.
+        let said = refused_remedy(
+            Provider::Google,
+            "ada@gmail.com",
+            "imap.gmail.com",
+            refusal,
+            false,
+            &oauth,
+        );
         assert!(said.contains("different account"), "{said}");
         assert!(said.contains("ada@gmail.com"), "{said}");
         assert!(!said.contains("password"), "{said}");
@@ -1506,6 +1593,7 @@ mod sign_in_tests {
         let tenant = refused_remedy(
             Provider::Microsoft,
             "ada@example.test",
+            "outlook.office365.com",
             "a2 NO IMAP is disabled for this tenant",
             false,
             &oauth,
@@ -1518,6 +1606,7 @@ mod sign_in_tests {
             refused_remedy(
                 Provider::Other,
                 "ada@example.test",
+                "mail.example.test",
                 refusal,
                 false,
                 &password

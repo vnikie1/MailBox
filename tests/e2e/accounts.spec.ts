@@ -163,6 +163,68 @@ test.describe('the account assistant', () => {
     await expect(dialog).toContainText('never sees your Google password')
   })
 
+  test('offers Google an app password, with no server form and no way to mistake it', async ({
+    page,
+  }) => {
+    // docs/05 §2's third mitigation. Google caps an unverified application at a hundred users,
+    // and every Gmail address used to be sent to that sign-in with no other way in.
+    await openSettings(page)
+
+    await page.getByLabel('Google client ID').fill('1234.apps.googleusercontent.com')
+    await page.getByRole('button', { name: 'Save' }).first().click()
+
+    await page.getByRole('button', { name: 'Add Account' }).click()
+    await page.getByRole('radio', { name: /Google/ }).click()
+
+    const dialog = page.getByRole('dialog').last()
+    await dialog.getByRole('button', { name: 'Continue' }).click()
+    await dialog.getByRole('button', { name: 'Use an App Password Instead' }).click()
+
+    // Still their Google account, and told which password this is not.
+    await expect(dialog.getByRole('heading', { name: 'Add Your Google Account' })).toBeVisible()
+    await expect(dialog).toContainText('not your Google password')
+    await expect(dialog).toContainText('2-Step Verification')
+    await expect(dialog.getByRole('button', { name: 'Open in browser' })).toBeVisible()
+
+    // A Gmail address is what the lookup switches to the browser sign-in. Not from here.
+    await dialog.getByLabel('Email Address').fill('ada@gmail.com')
+    await dialog.getByLabel('App Password').fill('abcd efgh ijkl mnop')
+    await page.waitForTimeout(700)
+    await expect(dialog.getByLabel('App Password')).toHaveValue('abcd efgh ijkl mnop')
+
+    // Straight to the test. Google's servers are not a question to ask anyone.
+    await dialog.getByRole('button', { name: 'Continue' }).click()
+    await expect(dialog.getByRole('heading', { name: 'Could Not Connect' })).toBeVisible()
+    await expect(dialog.getByText('Incoming (IMAP)')).toHaveCount(0)
+
+    // And back again to the browser sign-in, which has no password box.
+    await dialog.getByRole('button', { name: 'Try Again' }).click()
+    await dialog.getByRole('button', { name: 'Sign In with Google Instead' }).click()
+    await expect(dialog.getByLabel(/password/i)).toHaveCount(0)
+    await expect(dialog).toContainText('never sees your Google password')
+  })
+
+  test('gives a build with no sign-in application the app password as a way in', async ({
+    page,
+  }) => {
+    // Continue is disabled for Google until an application is registered, so the address step
+    // cannot be reached. An app password needs no application, and this is where it is offered.
+    await openAssistant(page)
+    await page.getByRole('radio', { name: /Google/ }).click()
+
+    const dialog = page.getByRole('dialog').last()
+    await expect(dialog.getByRole('button', { name: 'Continue' })).toBeDisabled()
+    await dialog.getByRole('button', { name: 'Use an App Password Instead' }).click()
+
+    await expect(dialog.getByLabel('App Password')).toBeVisible()
+    await expect(dialog.getByRole('button', { name: 'Sign In with Google Instead' })).toHaveCount(0)
+
+    // Microsoft has no such route: basic authentication is switched off there.
+    await dialog.getByRole('button', { name: 'Back' }).click()
+    await page.getByRole('radio', { name: /Microsoft/ }).click()
+    await expect(dialog.getByRole('button', { name: 'Use an App Password Instead' })).toHaveCount(0)
+  })
+
   test('asks an Other account for its servers, and a known provider for none', async ({ page }) => {
     await openAssistant(page)
     await page.getByRole('radio', { name: /Other Mail Account/ }).click()

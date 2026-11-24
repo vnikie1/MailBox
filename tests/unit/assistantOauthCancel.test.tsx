@@ -24,6 +24,7 @@ const google: ProviderInfo = {
   setupUrl: null,
   needsOauthClient: false,
   requiresClientSecret: true,
+  appPassword: null,
 }
 
 // The sign-in waits until it is cancelled, as the core's does.

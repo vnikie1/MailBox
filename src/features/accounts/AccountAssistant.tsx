@@ -83,6 +83,8 @@ export function AccountAssistant({ open, onOpenChange, firstRun = false }: Accou
 
   useEffect(() => {
     if (state.step !== 'identity') return
+    // Nothing to find out. An app password goes to its provider's own servers.
+    if (state.appPasswordFor !== null) return
     if (!looksLikeEmail(state.email)) return
 
     const email = state.email.trim().toLowerCase()
@@ -119,7 +121,20 @@ export function AccountAssistant({ open, onOpenChange, firstRun = false }: Accou
       cancelled = true
       window.clearTimeout(timer)
     }
-  }, [state.step, state.email, state.provider?.id, providers.data])
+  }, [state.step, state.email, state.provider?.id, state.appPasswordFor, providers.data])
+
+  /* ------------------------------------------------------------- the app password */
+
+  // What an account added with an app password is saved as. Looked up rather than assumed:
+  // without it there is nothing to switch to, and the door is not shown.
+  const other = providers.data?.find((info) => info.id === 'other')
+
+  const startAppPassword =
+    other === undefined
+      ? undefined
+      : () => {
+          dispatch({ type: 'useAppPassword', other })
+        }
 
   /* ------------------------------------------------------------------- the test */
 
@@ -294,17 +309,23 @@ export function AccountAssistant({ open, onOpenChange, firstRun = false }: Accou
             onPick={(picked) => {
               dispatch({ type: 'pickProvider', provider: picked })
             }}
+            onUseAppPassword={startAppPassword}
           />
         )}
 
         {state.step === 'identity' && provider !== null && (
           <IdentityStep
             provider={provider}
+            appPasswordFor={state.appPasswordFor}
             displayName={state.displayName}
             email={state.email}
             password={state.password}
             onEdit={(field, value) => {
               dispatch({ type: 'edit', field, value })
+            }}
+            onUseAppPassword={startAppPassword}
+            onUseBrowserSignIn={() => {
+              dispatch({ type: 'useBrowserSignIn' })
             }}
           />
         )}
@@ -345,10 +366,12 @@ function ProviderStep({
   providers,
   selected,
   onPick,
+  onUseAppPassword,
 }: {
   providers: ProviderInfo[]
   selected: ProviderInfo | null
   onPick: (provider: ProviderInfo) => void
+  onUseAppPassword: (() => void) | undefined
 }) {
   return (
     <div className={styles.step}>
@@ -415,15 +438,26 @@ function ProviderStep({
               of Halcyon was built without one. You can register your own — it takes a few minutes,
               and you only do it once.
             </p>
-            <Button
-              variant="plain"
-              icon={SettingsIcon}
-              onClick={() => {
-                void settingsOpen('accounts')
-              }}
-            >
-              Open Settings
-            </Button>
+            {/* One row, so the second way out adds no height to a slot sized for the note. */}
+            <div className={styles.noteActions}>
+              <Button
+                variant="plain"
+                icon={SettingsIcon}
+                onClick={() => {
+                  void settingsOpen('accounts')
+                }}
+              >
+                Open Settings
+              </Button>
+
+              {/* The other way round a missing application, where the provider has one. It needs
+                  no application at all, so this is the build with the most use for it. */}
+              {selected.appPassword !== null && onUseAppPassword !== undefined && (
+                <Button variant="plain" onClick={onUseAppPassword}>
+                  Use an App Password Instead
+                </Button>
+              )}
+            </div>
           </div>
         )}
 
@@ -450,18 +484,26 @@ function ProviderStep({
 
 function IdentityStep({
   provider,
+  appPasswordFor,
   displayName,
   email,
   password,
   onEdit,
+  onUseAppPassword,
+  onUseBrowserSignIn,
 }: {
   provider: ProviderInfo
+  /** The provider whose app password this is, when it is one. See `AssistantState`. */
+  appPasswordFor: ProviderInfo | null
   displayName: string
   email: string
   password: string
   onEdit: (field: 'displayName' | 'email' | 'password', value: string) => void
+  onUseAppPassword: (() => void) | undefined
+  onUseBrowserSignIn: () => void
 }) {
   const touched = email.length > 0
+  const route = appPasswordFor?.appPassword ?? null
 
   return (
     <div className={styles.step}>
@@ -492,21 +534,57 @@ function IdentityStep({
       />
 
       {provider.authKind === 'password' ? (
-        <TextField
-          label={provider.id === 'other' ? 'Password' : 'App Password'}
-          type="password"
-          autoComplete="current-password"
-          value={password}
-          description={provider.setupNote ?? undefined}
-          onChange={(event) => {
-            onEdit('password', event.currentTarget.value)
-          }}
-        />
+        <>
+          <TextField
+            label={provider.id === 'other' && route === null ? 'Password' : 'App Password'}
+            type="password"
+            autoComplete="current-password"
+            value={password}
+            description={route?.note ?? provider.setupNote ?? undefined}
+            onChange={(event) => {
+              onEdit('password', event.currentTarget.value)
+            }}
+          />
+
+          {/* Nobody arrives here having seen the provider step's note for this, because there
+              is none: the page that makes the password, and the way back, are both here. */}
+          {appPasswordFor !== null && (
+            <div className={styles.noteActions}>
+              <Button
+                variant="plain"
+                icon={ExternalLink}
+                onClick={() => {
+                  void providerOpenSetup(appPasswordFor.id, true)
+                }}
+              >
+                Open in browser
+              </Button>
+
+              {/* Not where the browser sign-in cannot work: it would be a way back to a step
+                  that only fails. */}
+              {!appPasswordFor.needsOauthClient && (
+                <Button variant="plain" onClick={onUseBrowserSignIn}>
+                  Sign In with {appPasswordFor.displayName} Instead
+                </Button>
+              )}
+            </div>
+          )}
+        </>
       ) : (
         // No password field at all for an OAuth provider. There is nothing for the user to
         // type, and a box here would invite them to type their Google password into an app
         // that must never see it.
-        <p className={styles.note}>{provider.setupNote}</p>
+        <div className={styles.note}>
+          <p className={styles.noteText}>{provider.setupNote}</p>
+
+          {/* docs/05 §2's third mitigation, and it has to be here: this is where someone
+              comes back to when Google has turned the browser sign-in away. */}
+          {provider.appPassword !== null && onUseAppPassword !== undefined && (
+            <Button variant="plain" onClick={onUseAppPassword}>
+              Use an App Password Instead
+            </Button>
+          )}
+        </div>
       )}
     </div>
   )
