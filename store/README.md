@@ -70,7 +70,7 @@ three months without a submission. Submit before **25 November 2026**, or re-res
 
 | | |
 | --- | --- |
-| File | `src-tauri/target/msix/Halcyon_1.0.2.0_x64.msix` (10,498,915 bytes, built 2026-11-25; 1.0.1.0 and 1.0.0.0 before it) — **unsigned**, which is what the Store wants: Microsoft signs it on ingestion |
+| File | `src-tauri/target/msix/Halcyon_1.0.2.0_x64.msix` (10,498,915 bytes, built 2026-11-25 and submitted for certification the same day as submission 4; 1.0.1.0 and 1.0.0.0 before it) — **unsigned**, which is what the Store wants: Microsoft signs it on ingestion |
 | Built by | `powershell -ExecutionPolicy Bypass -File tools/make-msix.ps1` (updater compiled out, checked in the binary) |
 | Identity | `Unikie1.HalcyonMail` · `CN=AFB09E9D-38C1-4779-9510-AF7E1F2C78F4` · `Unikie1` · `1.0.2.0` · x64 |
 | Minimum OS | Windows 11 (10.0.22000.0) |
@@ -334,7 +334,9 @@ These are no longer on the _Submission options_ page, which only points to them.
   (2026-10-03), and from 1.0.2 a second row holding an app password for the same account.
   Check the second row is there before submitting: on 2026-11-25 the table still held the one
   October row when the submission was otherwise ready. The _New credential_ panel has its own
-  **Add** button; _Save description_ at the top is for the text.
+  **Add** button; _Save description_ at the top is for the text. The second row was added later
+  that day, named _App password for_ and the account's address, and the submission went in after
+  it.
 
 ```text
 Halcyon is an email client, so testing it needs a mailbox. Please use the Gmail test account in the Credentials section of this page, created for certification. The section holds its address and an app password.

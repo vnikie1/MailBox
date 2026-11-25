@@ -10778,3 +10778,16 @@ their test Gmail account.
     the Credentials section"_ with no app password in it, and the browser sign-in is closed to
     them by 2-Step Verification. That is the rejection the notes were rewritten to avoid, so
     _Submit for certification_ was not pressed and the user was told what is missing.
+- **Halcyon Mail 1.0.2.0 was submitted for certification on 2026-11-25** (submission 4), about
+  22:55 IST, once the user had added the credential. The table was read again first: a second
+  row, _App password for_ and the test account's address, created a minute earlier. Partner
+  Center reads _Update in certification_, at pre-processing, and says the step usually takes a
+  few hours and up to three business days. 1.0.1.0 stays in the Store until this passes.
+  - Microsoft's satisfaction survey opened over the page afterwards and was closed unanswered.
+  - **Until certification is over, the test account must keep 2-Step Verification on and that
+    app password in place.** Turning the first off deletes the second, and either locks the
+    reviewers out.
+  - The user was asked to make a new app password for the reviewers, not to reuse the one
+    pasted into the chat this morning, and to delete that one at
+    `myaccount.google.com/apppasswords`. Neither can be checked from here: the credential's
+    value is not readable, and was not read.
