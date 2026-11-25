@@ -10625,3 +10625,68 @@ two lines that said the assistant sends every Gmail address to Google's sign-in.
   then the Store update that carries it. The privacy policy's Google section describes only
   the browser sign-in, and wants a sentence about this route when that update ships. It was
   left alone today, since the published copy is what Google is reviewing.
+
+## 2026-11-25 — Gmail by app password, added for real
+
+Asked: _"i have created an app passwrod for halcyon … and close the app too now"_. The password
+itself is not recorded here or anywhere in the repository.
+
+### Verified
+
+Everything yesterday's entry listed as not verified, with an app password the user made in
+their test Gmail account.
+
+- **The core's connection test passed on both of Google's servers**: sign-in, the Inbox opened
+  with 21 messages, and the outgoing sign-in.
+- **The assistant, in the real window.** A release build of `9dbf4c7`, started against a scratch
+  store with every per-user path redirected, and driven over the DevTools protocol:
+  - _Add your account_ → Google → Continue → _Use an App Password Instead_. The title read _Add
+    Your Google Account_.
+  - The address, and the password typed with the spaces Google shows it with. After the
+    lookup's half second the password box was still there: the Gmail address was not switched
+    back to the browser.
+  - Continue → _Account Ready_, all seven steps passed, with no server form in between.
+  - _Add Account_ → the report gave way to the first-run sheet, _You're set up_, and the sync
+    started two seconds later.
+- **What was saved**: provider `other`, a password, `imap.gmail.com:993` and
+  `smtp.gmail.com:587`, as designed.
+- **It syncs as Gmail.** Nine mailboxes found and seven synced, 44 messages, none failed. The
+  roles came from Google: All Mail recognised and left out of the sidebar, Bin, Drafts, Sent
+  Mail and Spam in their places, Important and Starred as folders. The watcher picked up a
+  change on the server half a minute in.
+- **It opens signed in.** Closed and started again on the same store, it asked for nothing.
+- **It sends, and writes.** A message to itself left through `smtp.gmail.com` and was back in
+  the Inbox 23 seconds later. Deleted, it left the Inbox, and the queue of pending operations
+  was empty afterwards, so the move reached Google. The log has no warning and no error.
+- **Google takes an app password with its spaces too.** Tried below the place the core drops
+  them, both servers signed in. So `password_secret` changes nothing for Google today. It
+  stays: it costs nothing, and nothing Google publishes promises the spaces will keep working.
+
+### Incidents
+
+- **The app password was tried against the wrong account once.** The message did not say which
+  account it was for and the installed store holds two Gmail accounts. The loop that tried each
+  did not stop at the first success, so after the test account signed in, the main account was
+  sent the same password and refused it, on both servers. Nothing was stored.
+- **The first run in the window was reported as a failure, and was not one.** The driver waited
+  for the page to hold no dialog after _Add Account_ and gave up after a minute. The dialog was
+  the app's own _You're set up_ sheet, which waits to be dismissed. The store and the log
+  showed the account added and synced; a second run from a fresh store, watching what was on
+  screen, showed the sheet by name.
+- **The test left a password entry in Credential Manager, twice, and `cmdkey` could not delete
+  it.** Credentials are filed by address, so `halcyon:<address>:password` sat beside the
+  installed copy's own tokens for the same account. `cmdkey /delete` rejects a target with a
+  space in it, which every Halcyon entry has (`….Halcyon Mail`). Deleted with `CredDeleteW`
+  instead, by its exact name. The installed copy's access and refresh tokens were listed
+  before and after and are untouched. The account was never removed inside the scratch copy,
+  which would have purged all three.
+- **The scratch store held the test account's mail** for a few minutes. Deleted, with its
+  WebView profile, after each run. The window-state file was copied aside and put back.
+
+### Notes
+
+- **One test message is in the test account's Bin**: "Halcyon app password check 09:58:59".
+- **The app password has been through a chat transcript**, so it should be revoked at
+  `myaccount.google.com/apppasswords` now that the test is done.
+- **Still to do**: the Store update that carries this, and with it a sentence in the privacy
+  policy's Google section.
