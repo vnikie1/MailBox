@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, waitFor, within } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { ReactNode } from 'react'
 
 import type * as Ipc from '@/lib/ipc'
@@ -90,6 +90,18 @@ vi.mock('@/features/reader/MessageFrame', () => ({
     </div>
   ),
 }))
+
+/**
+ * The reader is imported once, here, with time to spare.
+ *
+ * Whichever test ran first paid for it out of its own five seconds: most of the file's 2.8 s on
+ * mains power, and more than five on battery, where the same machine runs the suite two and a
+ * half times slower. On 2026-11-25 that failed the first test on its limit and the second on the
+ * sheets the first had left mounted, four runs in a row, with nothing wrong in the reader.
+ */
+beforeAll(async () => {
+  await import('@/features/reader/SelectionDeck')
+}, 60_000)
 
 async function stack(ids: number[]): Promise<void> {
   const { SelectionDeck } = await import('@/features/reader/SelectionDeck')

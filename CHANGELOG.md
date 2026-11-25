@@ -10626,10 +10626,26 @@ two lines that said the assistant sends every Gmail address to Google's sign-in.
   the browser sign-in, and wants a sentence about this route when that update ships. It was
   left alone today, since the published copy is what Google is reviewing.
 
-## 2026-11-25 — Gmail by app password, added for real
+## 2026-11-25 — Gmail by app password, added for real; 1.0.2 packaged
 
 Asked: _"i have created an app passwrod for halcyon … and close the app too now"_. The password
 itself is not recorded here or anywhere in the repository.
+
+### Changed
+
+- **Halcyon Mail 1.0.2, for the Store.** The version that carries Gmail by app password, which
+  is the only change to the app since 1.0.1. The package is `Halcyon_1.0.2.0_x64.msix`,
+  10,498,915 bytes, built by `tools/make-msix.ps1` with the updater compiled out and checked
+  absent from the binary. Its release notes are in `store/README.md` under _What's new in this
+  version_. **Built, not submitted**: it was said yesterday that the package would follow a
+  passing test and that submitting it would be asked first.
+
+### Fixed
+
+- **`tests/unit/selectionDeck.test.tsx` no longer depends on how fast the machine is.** Its
+  tests import the reader on first use, so whichever ran first paid for the import out of its
+  own five seconds. The reader is now imported once in a `beforeAll` with a minute to do it.
+  See Incidents.
 
 ### Verified
 
@@ -10661,6 +10677,9 @@ their test Gmail account.
 - **Google takes an app password with its spaces too.** Tried below the place the core drops
   them, both servers signed in. So `password_secret` changes nothing for Google today. It
   stays: it costs nothing, and nothing Google publishes promises the spaces will keep working.
+- **Every step of `npm run verify` passes on 1.0.2**, run as three commands rather than one:
+  the four static checks, 416 unit tests in 53 files, 183 end-to-end tests, and `cargo fmt`,
+  clippy and 1,195 Rust tests. Two whole runs before that failed; see Incidents.
 
 ### Incidents
 
@@ -10682,11 +10701,22 @@ their test Gmail account.
   which would have purged all three.
 - **The scratch store held the test account's mail** for a few minutes. Deleted, with its
   WebView profile, after each run. The window-state file was copied aside and put back.
+- **`npm run verify` failed twice on 1.0.2, in a test the release does not touch.** The
+  selection stack's first test timed out at five seconds, and its second then found the sheets
+  the first had left mounted. The file passed three times on its own, which was first read as
+  "load left over from the release build" and was wrong: it failed again on a quiet machine,
+  and again with the 1.0.2 changes stashed. The PC was on battery. The unit suite took 29 s
+  against 14 s the day before, and the reader's import, 2.8 s of that file on mains power, no
+  longer fitted in the first test's limit. Fixed in the test, not by plugging in, since a slow
+  CI runner would have met the same thing. The gate was then run in three parts, because on
+  battery the whole of it no longer fits in the ten minutes one command is given here.
 
 ### Notes
 
 - **One test message is in the test account's Bin**: "Halcyon app password check 09:58:59".
 - **The app password has been through a chat transcript**, so it should be revoked at
   `myaccount.google.com/apppasswords` now that the test is done.
-- **Still to do**: the Store update that carries this, and with it a sentence in the privacy
-  policy's Google section.
+- **Still to do, both on the user's word**: uploading 1.0.2 in Partner Center, and a paragraph
+  in the privacy policy's Google section about this route. `PRIVACY.md` is the source of the
+  published page and the two must not drift, so it was not edited on its own; the paragraph
+  goes into both together.
