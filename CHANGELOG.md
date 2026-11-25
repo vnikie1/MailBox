@@ -10759,3 +10759,22 @@ their test Gmail account.
     Center. Not the one from this morning, which has been through a chat transcript;
   - the package dragged onto the Packages page. The browser extension refuses it on size
     again: its limit is 10.4 MB a call and the package is 13 KB over, as 1.0.1.0 was 9 KB over.
+- **Told _"both done, submit it now"_, the submission was checked first and held**, because one
+  of the two was not there.
+  - The package is in. Partner Center validated `Halcyon_1.0.2.0_x64.msix` as `1.0.2.0`, x64,
+    _Windows.Desktop_ from 10.0.22000.0, and marked `1.0.1.0` for removal as superseded; the page
+    had not been saved, so it was saved here, and the overview reads _Validated_.
+  - _Submission options_ read _Incomplete_. The `runFullTrust` justification was **blank** on
+    this draft, where for 1.0.1.0 it had carried over. The 497 characters from `store/README.md`
+    were entered again and saved; the page then reads _Unchanged_, which is Partner Center
+    saying it matches the live submission. Publishing stays at _as soon as it passes
+    certification_.
+  - **The reviewers' app password is not in Partner Center.** The Credentials table still holds
+    one row, the test account's address, created on 2026-10-02: the Google password from the
+    first submission. Nothing was added today, and the page was reloaded to be sure. The table
+    has no edit, only _New credential_ and _Delete_, so a replaced value would carry today's
+    date. Only the row's name and creation date were read, never its value.
+  - Submitting as it stood would have sent reviewers to notes that say _"the app password from
+    the Credentials section"_ with no app password in it, and the browser sign-in is closed to
+    them by 2-Step Verification. That is the rejection the notes were rewritten to avoid, so
+    _Submit for certification_ was not pressed and the user was told what is missing.

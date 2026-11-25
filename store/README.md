@@ -311,6 +311,10 @@ _Don't publish this submission until I select Publish now_ to press the button y
 The field takes **500 characters at most**; this is 497. The first draft was 535 and was refused.
 It names Google alone because this build has no Microsoft client.
 
+It does not always carry over to a new submission. For 1.0.1.0 it did; for 1.0.2.0 the field was
+blank and _Submission options_ read _Incomplete_ until it was entered again (2026-11-25). Look
+before submitting.
+
 ```text
 Halcyon is a desktop (Win32) email client packaged with the Desktop Bridge. It needs runFullTrust to connect to the user's own IMAP and SMTP servers over TLS, to keep their mail in a local SQLite database under %LOCALAPPDATA%, to store passwords and OAuth tokens in Windows Credential Manager, and to open the default browser for OAuth sign-in, which Google requires instead of an embedded web view. It uses no other restricted capability, runs no background services and has no server of its own.
 ```
@@ -328,6 +332,9 @@ These are no longer on the _Submission options_ page, which only points to them.
 - **Credentials** — **+ New credential**, a name and a value per row. Entered by the publisher,
   in Partner Center only, never here: the reviewer account's address with its password
   (2026-10-03), and from 1.0.2 a second row holding an app password for the same account.
+  Check the second row is there before submitting: on 2026-11-25 the table still held the one
+  October row when the submission was otherwise ready. The _New credential_ panel has its own
+  **Add** button; _Save description_ at the top is for the text.
 
 ```text
 Halcyon is an email client, so testing it needs a mailbox. Please use the Gmail test account in the Credentials section of this page, created for certification. The section holds its address and an app password.
