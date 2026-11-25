@@ -10740,7 +10740,22 @@ their test Gmail account.
     that IMAP is outside the tiers, so this is read from what they cover, not from a statement.
   - The verification thread has nothing new since 24 November, and TAC Security has sent
     nothing beyond its automatic replies.
-- **Still to do, both on the user's word**: uploading 1.0.2 in Partner Center, and a paragraph
-  in the privacy policy's Google section about this route. `PRIVACY.md` is the source of the
-  published page and the two must not drift, so it was not edited on its own; the paragraph
-  goes into both together.
+- **Partner Center: submission 4 is a draft**, started on the user's _"upload 1.0.2 to the
+  store"_. _What's new in this version_ on the English (United Kingdom) listing holds the 1.0.2
+  notes (314 characters), saved and read back. Everything else is carried over.
+- **The reviewers' account would have failed certification as it stood.** The account in
+  Partner Center's credentials is the test Gmail account, and 2-Step Verification was turned on
+  for it this morning to make the app password. The saved notes sent a reviewer through
+  Google's browser sign-in, which now asks for a code only the owner can receive, and "cannot
+  get past the welcome screen" is the commonest rejection for a mail client. Asked which way
+  to go, the user chose the app password over turning 2-Step Verification off again.
+  - The notes for certification were rewritten for the new route and saved (1,434 characters),
+    and `store/README.md` carries the same text and the reversal of its "no 2-Step
+    Verification" rule.
+  - It is also the sturdier way for a reviewer: no browser, no _"hasn't verified this app"_
+    screen, no _"Verify it's you"_ on an unfamiliar PC.
+- **Two steps are the publisher's own and are still open**, so nothing is submitted yet:
+  - a fresh app password for the test account, entered as a second credential in Partner
+    Center. Not the one from this morning, which has been through a chat transcript;
+  - the package dragged onto the Packages page. The browser extension refuses it on size
+    again: its limit is 10.4 MB a call and the package is 13 KB over, as 1.0.1.0 was 9 KB over.

@@ -47,6 +47,15 @@ Each of these changes what the listing may truthfully say, so settle them first.
    anyway, the fallback is a mailbox that signs in with a password and no browser at all: a Yahoo
    address with an _app password_.
 
+   **Reversed for 1.0.2 (2026-11-25).** The account now has 2-Step Verification, turned on to
+   make an app password for testing 1.0.2's new route, and the browser sign-in above would ask a
+   reviewer for a code they cannot receive. So from 1.0.2 the reviewer adds the account with an
+   **app password** instead: no browser, no _"hasn't verified this app"_ screen and no
+   _"Verify it's you"_. The Credentials table needs a second row for it, made at
+   `myaccount.google.com/apppasswords` for this purpose and entered there by the publisher.
+   Deleting that app password, or turning 2-Step Verification off (which deletes every app
+   password), locks the reviewers out; change the notes in §6 first.
+
 4. **Your public name — Unikie1 (decided 2026-10-02).** It is what Partner Center holds and what
    `<PublisherDisplayName>` in `src-tauri/msix/AppxManifest.xml` already says, so nothing changes.
    The two must match exactly, capital U included: any other spelling has to be changed in Partner
@@ -311,24 +320,28 @@ Halcyon is a desktop (Win32) email client packaged with the Desktop Bridge. It n
 These are no longer on the _Submission options_ page, which only points to them. They live under
 **Supplemental info → Additional Testing Information**, in two parts:
 
-- **Description** — the text below, already saved there on 2026-10-03. The form asks for no
-  credentials in it, so it names none and points to the second part.
-- **Credentials** — **+ New credential**, a name and a value per row. Entered by the publisher on
-  2026-10-03: one row, the reviewer account's address as its name and its password as its value.
-  In Partner Center only, never here.
+- **Description** — the text below, saved there on 2026-11-25 for 1.0.2 (1,434 of 6,000
+  characters). The form asks for no credentials in it, so it names none and points to the second
+  part. The text it replaced, saved on 2026-10-03 and used for 1.0.0.0 and 1.0.1.0, sent the
+  reviewer through Google's browser sign-in and the _"hasn't verified this app"_ screen; it is in
+  this file's history.
+- **Credentials** — **+ New credential**, a name and a value per row. Entered by the publisher,
+  in Partner Center only, never here: the reviewer account's address with its password
+  (2026-10-03), and from 1.0.2 a second row holding an app password for the same account.
 
 ```text
-Halcyon is an email client, so testing it needs a mailbox. Please use the Gmail test account in the Credentials section of this page, created for certification.
+Halcyon is an email client, so testing it needs a mailbox. Please use the Gmail test account in the Credentials section of this page, created for certification. The section holds its address and an app password.
 
 To test:
-1. Start Halcyon. With no account yet, the account assistant opens.
-2. Choose Google, enter the test account's address and continue. Halcyon opens Google's sign-in page in the default browser; sign in there with the test account's password.
-3. Google shows "Google hasn't verified this app", because Halcyon has not yet completed Google's app verification. Choose Advanced, then "Go to Halcyon (unsafe)", then Continue. The browser then says "Signed in" and can be closed.
-4. Back in Halcyon, the Inbox appears within a few seconds. Select a message to read it.
-5. Press Ctrl+N, or the pencil button, to write a message. Send one to the same address to watch it arrive.
-6. Type in the search field at the top right to search.
+1. Start Halcyon. With no account yet, the welcome screen opens. Choose "Add your account".
+2. Choose Google and press Continue.
+3. Choose "Use an App Password Instead". Enter the test account's address and the app password from the Credentials section, then press Continue.
+4. Halcyon checks both mail servers and shows "Account Ready". Press Add Account, then Start reading.
+5. The Inbox appears within a few seconds. Select a message to read it.
+6. Press Ctrl+N, or the pencil button, to write a message. Send one to the same address to watch it arrive.
+7. Type in the search field at the top right to search.
 
-Google sign-in happens in the system browser because Google does not allow sign-in inside an embedded window. Halcyon never sees the Google password.
+Please use the app password rather than Google's browser sign-in. The test account has 2-Step Verification turned on, so the browser sign-in asks for a code only the account's owner can receive. An app password is a 16-letter password that Google issues for one app. It is not the account's Google password, and Halcyon keeps it in Windows Credential Manager.
 
 Halcyon has no server and collects no data. Everything it stores is on the PC, under %LOCALAPPDATA%\com.uniki.halcyon, and passwords go to Windows Credential Manager. No purchase, sign-up or account other than the test mailbox is needed.
 ```
