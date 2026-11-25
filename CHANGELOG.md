@@ -10716,6 +10716,20 @@ their test Gmail account.
 - **One test message is in the test account's Bin**: "Halcyon app password check 09:58:59".
 - **The app password has been through a chat transcript**, so it should be revoked at
   `myaccount.google.com/apppasswords` now that the test is done.
+- **Google Cloud's "[Pricing Update]" email of 25 November is not about Halcyon.** Asked: _"i
+  got a mail for the api from google check it"_. It is a notice to everyone with a project
+  using Google Workspace developer tools: from 24 November the Gmail, Calendar and Drive REST
+  APIs and the Workspace MCP servers have a free Standard tier with published limits and a
+  paid Scaled tier, billed from 1 April 2027; from 1 February 2027 an AI agent that calls the
+  REST APIs directly is held to Standard limits, and a Workspace AI Tools Addendum takes
+  effect. Doing nothing leaves a project on Standard and is never charged.
+  - The one project it names as affected is `iron-asset-471113-f1`, another project in the
+    same Google account. Halcyon's, `halcyon-506618`, is not listed.
+  - Halcyon makes no REST API calls: it speaks IMAP and SMTP. Google's two pages on the tiers
+    cover the REST APIs and MCP servers and mention neither protocol. They do not say outright
+    that IMAP is outside the tiers, so this is read from what they cover, not from a statement.
+  - The verification thread has nothing new since 24 November, and TAC Security has sent
+    nothing beyond its automatic replies.
 - **Still to do, both on the user's word**: uploading 1.0.2 in Partner Center, and a paragraph
   in the privacy policy's Google section about this route. `PRIVACY.md` is the source of the
   published page and the two must not drift, so it was not edited on its own; the paragraph
