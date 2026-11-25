@@ -10639,6 +10639,16 @@ itself is not recorded here or anywhere in the repository.
   absent from the binary. Its release notes are in `store/README.md` under _What's new in this
   version_. **Built, not submitted**: it was said yesterday that the package would follow a
   passing test and that submitting it would be asked first.
+- **Privacy policy 1.4** (`PRIVACY.md`, and `privacy.html` in `vnikie1/halcyon-mail` `ae3ebfc`,
+  live at <https://halcyon.unikie1.com/privacy.html>). Asked: _"upload 1.0.2 to the store and
+  update the privacy policy"_. The Google section described only the browser sign-in, and from
+  1.0.2 there are two ways in. It now says, under _With an app password instead_, that a
+  Google account can be added that way, that nothing is then asked of Google on Halcyon's
+  behalf, and that what is accessed, how it is used, who it is shared with and how long it is
+  kept are the same either way. The protection paragraph names the app password beside the
+  token, and the deletion paragraph says it goes with the account and where to delete it at
+  Google. None of the five disclosures Google's checklist asks for is changed or removed.
+  Published before the package, so the policy is true of 1.0.2 from the day it is live.
 
 ### Fixed
 

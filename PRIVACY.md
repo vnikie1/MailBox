@@ -1,6 +1,6 @@
 # Privacy policy
 
-**Halcyon, version 1.3. Last updated 18 November 2026.**
+**Halcyon, version 1.4. Last updated 25 November 2026.**
 
 > Published at <https://halcyon.unikie1.com/privacy.html>, which is the URL given to
 > the Microsoft Store and to Google (the old `vnikie1.github.io/halcyon-mail/` address redirects
@@ -65,6 +65,12 @@ _"Read, compose, send and permanently delete all your email from Gmail"_ — the
 `https://mail.google.com/`. Halcyon asks for that one and no other, because it is the only one
 Google's IMAP and SMTP servers accept.
 
+**With an app password instead.** A Google account can also be added with an app password, which
+you create in your Google Account and paste into Halcyon. That way nothing is asked of Google on
+Halcyon's behalf: there is no permission screen, and the app password is what lets Halcyon reach
+your mail. What Halcyon accesses, how it uses it, who it is shared with and how long it is kept
+are the same either way, and are set out below.
+
 **What it accesses.** Your Gmail messages — their headers, bodies and attachments — the names of
 your labels and mailboxes, each message's flags (read, starred, and so on), and your account's
 email address. Nothing else in your Google Account: not your contacts, calendar, files or
@@ -80,17 +86,20 @@ computer, in the places listed above; mail you send goes to Google's mail server
 recipients you chose. Halcyon does not send Google user data to us or to anyone else — none of it
 reaches us, so no one here can read it — and does not sell it or use it for advertising.
 
-**How it is protected.** Every connection to Google is encrypted. The sign-in token is held by
-Windows Credential Manager, protected by your Windows account, and is never written to the
-database, a file or a log. The mail database itself is not encrypted, as described above.
+**How it is protected.** Every connection to Google is encrypted. The sign-in token, or the app
+password, is held by Windows Credential Manager, protected by your Windows account, and is never
+written to the database, a file or a log. The mail database itself is not encrypted, as described
+above.
 
 **How long it is kept, and how it is deleted.** Your mail stays on your computer for as long as
 the account is in Halcyon, and follows what is on Gmail: a message deleted there is deleted here
 at the next sync. Removing the account (**Settings → Accounts**) deletes that account's stored
-mail, its search entries and its sign-in token from your computer. Uninstalling the Microsoft
-Store version removes the data Windows keeps for it; removing your accounts first, or deleting
-the folders listed above, makes certain nothing is left. You can also withdraw Halcyon's access
-at any time at <https://myaccount.google.com/permissions>, which stops the stored token working.
+mail, its search entries and its sign-in token or app password from your computer. Uninstalling
+the Microsoft Store version removes the data Windows keeps for it; removing your accounts first,
+or deleting the folders listed above, makes certain nothing is left. You can also withdraw
+Halcyon's access at any time at <https://myaccount.google.com/permissions>, which stops the
+stored token working, or, for an account added with an app password, by deleting that password at
+<https://myaccount.google.com/apppasswords>.
 
 **Machine learning.** Halcyon's junk filter is a small statistical classifier. It learns only from
 the messages you mark as junk or not junk, it runs on your computer, and it is used only to sort
