@@ -478,14 +478,17 @@
   --assistant-step-gap: var(--sp-5);
   --assistant-footer-gap: var(--sp-4);
 
-  /* The two steps that are read, not filled in: a quoted heading and a numbered list. */
-  --assistant-quote-rule: 3px;
-  --assistant-guide-indent: 22px;
+  /* The two steps that are guides, shown one screen at a time. As tall as the tallest screen
+   * (the app passwords page, with its note about accounts that have none), so that turning the
+   * page does not move the buttons that turn it. Measured in the browser, not derived. */
+  --assistant-walk-min-height: 464px;
 
   /* The tallest the assistant's content may be before it scrolls. The app password step is the
    * longest, and the window may be as short as 480: what is left once the title, the footer and
-   * the sheet's own padding are taken off. */
-  --assistant-max-height: calc(100vh - 220px);
+   * the sheet's own padding are taken off, with a little air above and below. 180 and not more,
+   * so that a guide fits unscrolled in a window maximised on a 1366 by 768 screen, which leaves
+   * about 688. */
+  --assistant-max-height: calc(100vh - 180px);
 
   --provider-tile-height: 64px;
   --provider-tile-radius: var(--r-lg);

@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -17,7 +17,8 @@ import { ToastProvider } from '@/ui'
  * behind a link marked "unsafe". And only a hundred people will ever get through: the next one
  * is shown an error page of Google's, and Halcyon is told nothing.
  *
- * These are the two answers. The warning is said before the browser opens. And a sign-in that
+ * These are the two answers. The warning is shown before the browser opens, a screen at a time,
+ * each with a picture of Google's page and the thing to press marked on it. And a sign-in that
  * does not finish, for whatever reason, lands on the app password.
  */
 
@@ -34,8 +35,15 @@ const google: ProviderInfo = {
   requiresClientSecret: true,
   appPassword: {
     note: 'An app password is not your Google password.',
-    steps: [{ text: 'Paste the 16 letters below.', link: null }],
-    unavailable: 'If Google still has no app passwords page for your account.',
+    steps: [
+      {
+        text: 'Create an app password.',
+        picture: 'googleAppPasswordCreate',
+        link: null,
+        aside: null,
+      },
+      { text: 'Paste the 16 letters here.', picture: null, link: null, aside: null },
+    ],
     afterFailedSignIn: AFTER_FAILED,
     offeredFirst: false,
     imap: { host: 'imap.gmail.com', port: 993, security: 'tls' },
@@ -43,8 +51,17 @@ const google: ProviderInfo = {
   },
   signInWarning: {
     heading: "Google hasn't verified this app",
-    explanation: 'This is expected.',
-    steps: ['Choose your Google account.', 'Click Advanced.', 'Click "Go to Halcyon (unsafe)".'],
+    explanation: 'That is expected.',
+    steps: [
+      { text: 'Choose your account.', picture: 'googleAccount', link: null, aside: null },
+      { text: 'Click Advanced.', picture: 'googleWarning', link: null, aside: null },
+      {
+        text: 'Click "Go to Halcyon (unsafe)".',
+        picture: 'googleAdvanced',
+        link: null,
+        aside: null,
+      },
+    ],
   },
   helpUrl: 'https://halcyon.unikie1.com/gmail.html',
 }
@@ -86,7 +103,7 @@ afterEach(() => {
   endWait = null
 })
 
-/** Google chosen and an address typed: the step that explains the warning. */
+/** Google chosen and an address typed: the first screen that explains the warning. */
 async function reachNotice() {
   const { AccountAssistant } = await import('@/features/accounts/AccountAssistant')
   render(
@@ -102,43 +119,67 @@ async function reachNotice() {
   await userEvent.click(screen.getByRole('button', { name: 'Continue' }))
 }
 
-/** Past the warning, with the browser open and Halcyon waiting for it. */
+/** Every screen of the warning read, with the browser open and Halcyon waiting for it. */
 async function reachBrowser() {
   await reachNotice()
+  await userEvent.click(screen.getByRole('button', { name: 'Next' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Next' }))
   await userEvent.click(screen.getByRole('button', { name: 'Continue to Google' }))
   await waitFor(() => {
     expect(addOauth).toHaveBeenCalledTimes(1)
   })
 }
 
+/** Which of the provider's screens is drawn on this one, by its name. */
+function pictured(): string | null {
+  return document.querySelector('[data-picture]')?.getAttribute('data-picture') ?? null
+}
+
 describe('before the browser opens on Google’s sign-in', () => {
-  it('says what Google will show, in Google’s words, and what to press', async () => {
+  it('names the warning in Google’s words, and shows each screen with what to press', async () => {
     await reachNotice()
 
     expect(
       screen.getByRole('heading', { name: 'Before You Sign In to Google' }),
     ).toBeInTheDocument()
-    expect(screen.getByText("Google hasn't verified this app")).toBeInTheDocument()
-    expect(screen.getByText('This is expected.')).toBeInTheDocument()
+    // Named in words before it is drawn, with the reason.
+    expect(
+      screen.getByText(/shows a warning: “Google hasn't verified this app”\. That is expected\./),
+    ).toBeInTheDocument()
 
-    const steps = within(
-      screen.getByRole('list', { name: 'To carry on past the warning' }),
-    ).getAllByRole('listitem')
-    expect(steps.map((step) => step.textContent)).toEqual([
-      'Choose your Google account.',
-      'Click Advanced.',
-      'Click "Go to Halcyon (unsafe)".',
-    ])
+    const screens = [
+      ['Step 1 of 3', 'Choose your account.', 'googleAccount'],
+      ['Step 2 of 3', 'Click Advanced.', 'googleWarning'],
+      ['Step 3 of 3', 'Click "Go to Halcyon (unsafe)".', 'googleAdvanced'],
+    ] as const
 
-    // Reading it has opened nothing.
+    for (const [count, text, picture] of screens) {
+      expect(screen.getByText(count)).toBeInTheDocument()
+      expect(screen.getByText(text)).toBeInTheDocument()
+      expect(pictured()).toBe(picture)
+
+      if (count !== 'Step 3 of 3') {
+        await userEvent.click(screen.getByRole('button', { name: 'Next' }))
+      }
+    }
+
+    // Reading all of it has opened nothing.
     expect(addOauth).not.toHaveBeenCalled()
   })
 
-  it('opens the browser only on the button that says so', async () => {
+  it('opens the browser only after the last screen, on the button that says so', async () => {
     await reachNotice()
 
-    // Named for where it goes: the one Continue that leaves the app.
+    // Not on the first screen, under any name.
+    expect(screen.queryByRole('button', { name: 'Continue to Google' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Continue' })).not.toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Next' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Next' }))
+    expect(addOauth).not.toHaveBeenCalled()
+
+    // Named for where it goes: the one Continue that leaves the app.
+    expect(screen.queryByRole('button', { name: 'Next' })).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Continue to Google' }))
 
     await waitFor(() => {
@@ -151,15 +192,20 @@ describe('before the browser opens on Google’s sign-in', () => {
     ).toBeInTheDocument()
   })
 
-  it('offers the way in that has no warning, and the full instructions', async () => {
+  it('offers the way in that has no warning, and the full instructions, on every screen', async () => {
     await reachNotice()
 
     await userEvent.click(screen.getByRole('button', { name: 'Full Instructions' }))
     expect(openSetup).toHaveBeenCalledWith('google', 'help')
 
+    await userEvent.click(screen.getByRole('button', { name: 'Next' }))
     await userEvent.click(screen.getByRole('button', { name: 'Use an App Password Instead' }))
 
-    expect(screen.getByLabelText('App Password')).toBeInTheDocument()
+    // The other guide, from its own beginning.
+    expect(
+      screen.getByRole('heading', { name: 'Sign In with an App Password' }),
+    ).toBeInTheDocument()
+    expect(screen.getByText('Step 1 of 2')).toBeInTheDocument()
     // Chosen, so nothing is said about a sign-in that failed.
     expect(screen.queryByRole('status')).not.toBeInTheDocument()
     expect(addOauth).not.toHaveBeenCalled()
@@ -172,11 +218,14 @@ describe('before the browser opens on Google’s sign-in', () => {
     expect(addOauth).not.toHaveBeenCalled()
   })
 
-  it('goes back to the address', async () => {
+  it('goes back a screen at a time, and then to the address', async () => {
     await reachNotice()
+    await userEvent.click(screen.getByRole('button', { name: 'Next' }))
 
     await userEvent.click(screen.getByRole('button', { name: 'Back' }))
+    expect(screen.getByText('Step 1 of 3')).toBeInTheDocument()
 
+    await userEvent.click(screen.getByRole('button', { name: 'Back' }))
     expect(screen.getByLabelText('Email Address')).toHaveValue('ada@gmail.com')
   })
 })
@@ -192,12 +241,19 @@ describe('a Google sign-in that does not finish', () => {
     expect(reason).toHaveTextContent('The Google sign-in was cancelled.')
     expect(reason).toHaveTextContent(AFTER_FAILED)
 
+    // At the beginning of how to make one: this is somebody who has never seen it.
     expect(
       screen.getByRole('heading', { name: 'Sign In with an App Password' }),
     ).toBeInTheDocument()
-    expect(screen.getByLabelText('App Password')).toBeInTheDocument()
+    expect(screen.getByText('Step 1 of 2')).toBeInTheDocument()
+    expect(pictured()).toBe('googleAppPasswordCreate')
     // What happened is said once, by the step. Not a second time in red.
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+
+    // The reason stays while the pages are turned, to the box.
+    await userEvent.click(screen.getByRole('button', { name: 'Next' }))
+    expect(screen.getByRole('status')).toHaveTextContent('The Google sign-in was cancelled.')
+    expect(screen.getByLabelText('App Password')).toBeInTheDocument()
   })
 
   it.each([
@@ -212,15 +268,20 @@ describe('a Google sign-in that does not finish', () => {
     const reason = await screen.findByRole('status')
     expect(reason).toHaveTextContent(lead)
     expect(reason).toHaveTextContent(AFTER_FAILED)
-    expect(screen.getByLabelText('App Password')).toBeInTheDocument()
+    expect(
+      screen.getByRole('heading', { name: 'Sign In with an App Password' }),
+    ).toBeInTheDocument()
   })
 
-  it('can be tried again from there, past the warning', async () => {
+  it('can be tried again from there, one press from the browser this time', async () => {
     await reachBrowser()
     endWait?.('timedOut')
     await screen.findByRole('status')
 
     await userEvent.click(screen.getByRole('button', { name: 'Sign In with Google Instead' }))
+
+    // The pictures have been seen. The warning opens on its last screen, not its first.
+    expect(screen.getByText('Step 3 of 3')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Continue to Google' }))
 
     await waitFor(() => {
@@ -236,6 +297,6 @@ describe('a Google sign-in that does not finish', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('The sign-in ended: network.')
     // On the address, where it can be tried again. Not on the app password.
     expect(screen.getByLabelText('Email Address')).toHaveValue('ada@gmail.com')
-    expect(screen.queryByLabelText('App Password')).not.toBeInTheDocument()
+    expect(screen.queryByText(/Step \d of \d/)).not.toBeInTheDocument()
   })
 })

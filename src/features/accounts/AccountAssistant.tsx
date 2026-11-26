@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useReducer, useRef } from 'react'
+import { useCallback, useEffect, useMemo, useReducer, useRef, type ReactNode } from 'react'
 import {
   AtSign,
   Cloud,
@@ -12,6 +12,7 @@ import type { LucideIcon } from 'lucide-react'
 
 import type { AccountInput } from '@/lib/generated/AccountInput'
 import type { AppPasswordRoute } from '@/lib/generated/AppPasswordRoute'
+import type { GuideStep } from '@/lib/generated/GuideStep'
 import type { ProviderInfo } from '@/lib/generated/ProviderInfo'
 import type { ServerInput } from '@/lib/generated/ServerInput'
 import type { SignInWarning } from '@/lib/generated/SignInWarning'
@@ -28,11 +29,13 @@ import { cx } from '@/lib/cx'
 import { Button, Select, Sheet, TextField, useToast, type SelectOption } from '@/ui'
 
 import { DiagnosticList } from './DiagnosticList'
+import { GuidePictureView } from './GuidePictures'
 import {
   INITIAL,
   accountShape,
   appPasswordRoute,
   canContinue,
+  currentWalk,
   looksLikeEmail,
   reduce,
   signsInWithBrowser,
@@ -98,7 +101,7 @@ export function AccountAssistant({ open, onOpenChange, firstRun = false }: Accou
   const body = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (body.current !== null) body.current.scrollTop = 0
-  }, [state.step])
+  }, [state.step, state.slide])
 
   // Cleared on close rather than on open, so a reopened sheet never flashes the last
   // attempt's password or diagnostic report before resetting.
@@ -246,6 +249,10 @@ export function AccountAssistant({ open, onOpenChange, firstRun = false }: Accou
   const provider = state.provider
   const route = appPasswordRoute(state)
 
+  // The guide the step is showing, if it is one of the two that are guides.
+  const walk = currentWalk(state)
+  const turnsPage = walk !== null && walk.slide < walk.last
+
   const startAppPassword = () => {
     dispatch({ type: 'useAppPassword' })
   }
@@ -314,12 +321,15 @@ export function AccountAssistant({ open, onOpenChange, firstRun = false }: Accou
               dispatch({ type: 'continue' })
             }}
           >
-            {/* Named for where it goes, on the one step whose Continue leaves the app. */}
+            {/* Next while there is another screen of a guide to show. After the last, named
+                for where it goes on the one step whose Continue leaves the app. */}
             {state.step === 'report'
               ? 'Try Again'
-              : state.step === 'signInNotice' && provider !== null
-                ? `Continue to ${provider.displayName}`
-                : 'Continue'}
+              : turnsPage
+                ? 'Next'
+                : state.step === 'signInNotice' && provider !== null
+                  ? `Continue to ${provider.displayName}`
+                  : 'Continue'}
           </Button>
         )}
       </div>
@@ -367,6 +377,7 @@ export function AccountAssistant({ open, onOpenChange, firstRun = false }: Accou
           <SignInNoticeStep
             provider={provider}
             warning={provider.signInWarning}
+            slide={walk?.slide ?? 0}
             onUseAppPassword={startAppPassword}
           />
         )}
@@ -375,10 +386,14 @@ export function AccountAssistant({ open, onOpenChange, firstRun = false }: Accou
           <AppPasswordStep
             provider={provider}
             route={route}
+            slide={walk?.slide ?? 0}
             fellBack={state.fellBack}
             password={state.password}
             onEdit={(value) => {
               dispatch({ type: 'edit', field: 'password', value })
+            }}
+            onSkip={() => {
+              dispatch({ type: 'skipWalk' })
             }}
             onUseBrowserSignIn={() => {
               dispatch({ type: 'useBrowserSignIn' })
@@ -649,59 +664,101 @@ function IdentityStep({
 }
 
 /**
+ * One screen of a guide: what to do, and a picture of the page it is done on with the thing to
+ * press marked.
+ *
+ * The guides were lists: four lines of "click this, then that", read before the browser opened
+ * and remembered, or not, once it had. One screen at a time, with Continue to turn the page,
+ * is slower by three clicks and is the difference between having been told and having seen.
+ *
+ * The sentence comes first and the picture under it, because it is an instruction: what to do,
+ * then where. `children` stands in for the picture on a step done here in the assistant, whose
+ * picture is the control itself.
+ */
+function GuideWalk({
+  providerId,
+  steps,
+  slide,
+  children,
+}: {
+  providerId: string
+  steps: readonly GuideStep[]
+  slide: number
+  children?: ReactNode
+}) {
+  const step = steps[slide]
+  if (step === undefined) return null
+
+  return (
+    <div className={styles.walk}>
+      <p className={styles.walkCount}>
+        Step {slide + 1} of {steps.length}
+      </p>
+
+      {/* Announced as it changes: for a screen reader this sentence is the whole of the step. */}
+      <p className={styles.walkText} aria-live="polite">
+        {step.text}
+      </p>
+
+      {step.picture !== null ? <GuidePictureView picture={step.picture} /> : children}
+
+      {step.link !== null && (
+        <Button
+          variant="plain"
+          icon={ExternalLink}
+          className={styles.walkLink}
+          onClick={() => {
+            // The page by name. Which address that is belongs to the core.
+            void providerOpenSetup(providerId, step.link?.page)
+          }}
+        >
+          {step.link.label}
+        </Button>
+      )}
+
+      {step.aside !== null && <p className={styles.walkAside}>{step.aside}</p>}
+    </div>
+  )
+}
+
+/**
  * What the provider's sign-in page is about to show, said before the browser opens.
  *
  * Google puts "Google hasn't verified this app" in front of every sign-in to Halcyon, and the
  * way past it is a link marked "unsafe". Nobody who meets that unprepared should carry on, and
- * mostly they do not. So the warning is named here first, with the reason and the links to
- * press, and with the way in that has no warning at all.
+ * mostly they do not. So the warning is named here first, with the reason, and then each of
+ * Google's screens is shown in turn with the thing to press marked.
  */
 function SignInNoticeStep({
   provider,
   warning,
+  slide,
   onUseAppPassword,
 }: {
   provider: ProviderInfo
   warning: SignInWarning
+  slide: number
   onUseAppPassword: () => void
 }) {
   return (
-    <div className={styles.step}>
+    <div className={cx(styles.step, styles.walkStep)}>
+      {/* The provider's own words for it, so that it is recognised when it arrives. */}
       <p className={styles.prose}>
-        Halcyon opens {provider.displayName}&rsquo;s sign-in page in your browser.{' '}
-        {provider.displayName} will first show a warning:
+        Before it lets Halcyon in, {provider.displayName} shows a warning: &ldquo;{warning.heading}
+        &rdquo;. {warning.explanation}
       </p>
 
-      {/* The provider's own words, set apart so that they are recognised when they arrive. */}
-      <p className={styles.quoted}>{warning.heading}</p>
+      <GuideWalk providerId={provider.id} steps={warning.steps} slide={slide} />
 
-      <p className={styles.prose}>{warning.explanation}</p>
-
-      <ol className={styles.guide} aria-label="To carry on past the warning">
-        {warning.steps.map((step) => (
-          <li key={step} className={styles.guideStep}>
-            {step}
-          </li>
-        ))}
-      </ol>
-
-      <div className={styles.note}>
+      <div className={styles.walkDoors}>
+        {/* The way in with no warning at all. */}
         {provider.appPassword !== null && (
-          <p className={styles.noteText}>
-            Rather not go past a warning? An app password signs you in with no warning page. It
-            takes about two minutes.
-          </p>
+          <Button variant="plain" onClick={onUseAppPassword}>
+            Use an App Password Instead
+          </Button>
         )}
 
-        <div className={styles.noteActions}>
-          {provider.appPassword !== null && (
-            <Button variant="plain" onClick={onUseAppPassword}>
-              Use an App Password Instead
-            </Button>
-          )}
-
-          <HelpButton provider={provider} />
-        </div>
+        <HelpButton provider={provider} />
       </div>
     </div>
   )
@@ -718,32 +775,40 @@ const FALLBACK_LEAD: Record<FallbackReason, (provider: string) => string> = {
 /**
  * How to make an app password, and the box it goes in.
  *
- * A step of its own, in order, with a button for each page. It was one paragraph under the
- * password box, which named a page and a setting and left the order to the reader, and the
- * order is the instruction: Google's app passwords page does not exist for an account without
- * 2-Step Verification, and nothing there says why.
+ * A step of its own, one screen at a time, with a picture of each of Google's pages and a
+ * button that opens it. It was one paragraph under the password box, which named a page and a
+ * setting and left the order to the reader, and the order is the instruction: Google's app
+ * passwords page does not exist for an account without 2-Step Verification, and nothing there
+ * says why.
+ *
+ * The box is the last screen. Somebody who already has an app password can go straight to it.
  */
 function AppPasswordStep({
   provider,
   route,
+  slide,
   fellBack,
   password,
   onEdit,
+  onSkip,
   onUseBrowserSignIn,
 }: {
   provider: ProviderInfo
   route: AppPasswordRoute
+  slide: number
   /** Set when a browser sign-in that did not finish is what brought the user here. */
   fellBack: FallbackReason | null
   password: string
   onEdit: (value: string) => void
+  onSkip: () => void
   onUseBrowserSignIn: () => void
 }) {
   // Not where the browser sign-in cannot work: it would be a way to a step that only fails.
   const canUseBrowser = !provider.needsOauthClient
+  const atBox = slide >= route.steps.length - 1
 
   return (
-    <div className={styles.step}>
+    <div className={cx(styles.step, styles.walkStep)}>
       {fellBack !== null && (
         <p className={styles.callout} role="status">
           {FALLBACK_LEAD[fellBack](provider.displayName)} {route.afterFailedSignIn}
@@ -752,50 +817,36 @@ function AppPasswordStep({
 
       <p className={styles.prose}>{route.note}</p>
 
-      <ol className={styles.guide} aria-label="How to make an app password">
-        {route.steps.map((step) => (
-          <li key={step.text} className={styles.guideStep}>
-            {step.text}
+      <GuideWalk providerId={provider.id} steps={route.steps} slide={slide}>
+        {/* Focused as it appears: the letters are on the clipboard, and the next thing anyone
+            does on this screen is paste them. */}
+        <TextField
+          label="App Password"
+          type="password"
+          autoComplete="current-password"
+          autoFocus
+          value={password}
+          onChange={(event) => {
+            onEdit(event.currentTarget.value)
+          }}
+        />
+      </GuideWalk>
 
-            {step.link !== null && (
-              <Button
-                variant="plain"
-                icon={ExternalLink}
-                className={styles.guideLink}
-                onClick={() => {
-                  // The page by name. Which address that is belongs to the core.
-                  void providerOpenSetup(provider.id, step.link?.page)
-                }}
-              >
-                {step.link.label}
-              </Button>
-            )}
-          </li>
-        ))}
-      </ol>
+      <div className={styles.walkDoors}>
+        {/* Three screens of how to make one are three too many for someone holding one. */}
+        {!atBox && (
+          <Button variant="plain" onClick={onSkip}>
+            I Already Have One
+          </Button>
+        )}
 
-      <TextField
-        label="App Password"
-        type="password"
-        autoComplete="current-password"
-        value={password}
-        onChange={(event) => {
-          onEdit(event.currentTarget.value)
-        }}
-      />
+        {canUseBrowser && (
+          <Button variant="plain" onClick={onUseBrowserSignIn}>
+            Sign In with {provider.displayName} Instead
+          </Button>
+        )}
 
-      <div className={styles.note}>
-        <p className={styles.noteText}>{route.unavailable}</p>
-
-        <div className={styles.noteActions}>
-          {canUseBrowser && (
-            <Button variant="plain" onClick={onUseBrowserSignIn}>
-              Sign In with {provider.displayName} Instead
-            </Button>
-          )}
-
-          <HelpButton provider={provider} />
-        </div>
+        <HelpButton provider={provider} />
       </div>
     </div>
   )

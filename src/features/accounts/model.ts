@@ -1,6 +1,7 @@
 import type { AppPasswordRoute } from '@/lib/generated/AppPasswordRoute'
 import type { DiagnosticReport } from '@/lib/generated/DiagnosticReport'
 import type { DiscoveryResult } from '@/lib/generated/DiscoveryResult'
+import type { GuideStep } from '@/lib/generated/GuideStep'
 import type { ProviderInfo } from '@/lib/generated/ProviderInfo'
 import type { ServerInput } from '@/lib/generated/ServerInput'
 import type { ServerSettings } from '@/lib/generated/ServerSettings'
@@ -62,6 +63,21 @@ export interface AssistantState {
   viaAppPassword: boolean
   /** Set when a browser sign-in that did not finish is what brought the user to `appPassword`. */
   fellBack: FallbackReason | null
+  /**
+   * Which screen of the current step's guide is showing, from 0.
+   *
+   * The two steps that explain something at Google do it one screen at a time, a picture and a
+   * sentence each, and Continue is what turns the page. It is always 0 on every other step.
+   */
+  slide: number
+  /**
+   * Which guides have been read to their last screen in this sitting.
+   *
+   * Coming back to one that has, the assistant opens it at the end and not at the beginning:
+   * somebody correcting a refused password wants the box, and somebody trying the browser a
+   * second time has seen the pictures.
+   */
+  walked: Record<WalkStep, boolean>
   displayName: string
   email: string
   password: string
@@ -80,6 +96,8 @@ export const INITIAL: AssistantState = {
   provider: null,
   viaAppPassword: false,
   fellBack: null,
+  slide: 0,
+  walked: { signInNotice: false, appPassword: false },
   displayName: '',
   email: '',
   password: '',
@@ -96,6 +114,8 @@ export type Action =
   /** Swap the chosen provider's browser sign-in for its app password. */
   | { type: 'useAppPassword' }
   | { type: 'useBrowserSignIn' }
+  /** Straight to the last screen of the guide showing: for someone who has done this before. */
+  | { type: 'skipWalk' }
   | { type: 'edit'; field: 'displayName' | 'email' | 'password'; value: string }
   | { type: 'editServer'; which: 'imap' | 'smtp'; patch: Partial<ServerInput> }
   | { type: 'discovered'; discovery: DiscoveryResult | null; provider?: ProviderInfo | undefined }
@@ -123,6 +143,52 @@ const PASSWORD_ACCOUNT = 'other'
 /** A server as the core describes it, in the form the core takes back. */
 function toInput(server: ServerSettings): ServerInput {
   return { ...server, security: server.security === 'startTls' ? 'starttls' : 'tls' }
+}
+
+/** The steps that are a guide: a run of screens, turned one at a time. */
+export type WalkStep = 'signInNotice' | 'appPassword'
+
+const NOT_WALKED: Record<WalkStep, boolean> = { signInNotice: false, appPassword: false }
+
+function isWalkStep(step: StepName): step is WalkStep {
+  return step === 'signInNotice' || step === 'appPassword'
+}
+
+/** The screens of a step's guide. Empty for a provider that has no such guide. */
+function walkSteps(provider: ProviderInfo | null, step: WalkStep): readonly GuideStep[] {
+  return step === 'signInNotice'
+    ? (provider?.signInWarning?.steps ?? [])
+    : (provider?.appPassword?.steps ?? [])
+}
+
+/** The guide the current step is showing and how far through it is, or null on any other step. */
+export function currentWalk(
+  state: Pick<AssistantState, 'step' | 'provider' | 'slide'>,
+): { steps: readonly GuideStep[]; slide: number; last: number } | null {
+  if (!isWalkStep(state.step)) return null
+
+  const steps = walkSteps(state.provider, state.step)
+  const last = Math.max(steps.length - 1, 0)
+  // Clamped, so that a provider swapped under a step can never leave it past its own end.
+  return { steps, slide: Math.min(state.slide, last), last }
+}
+
+/**
+ * Moves to a step, opening a guide at its beginning the first time and at its end after that.
+ */
+function goTo(state: AssistantState, step: StepName): AssistantState {
+  if (!isWalkStep(step)) return { ...state, step, slide: 0 }
+
+  const last = Math.max(walkSteps(state.provider, step).length - 1, 0)
+  const slide = state.walked[step] ? last : 0
+
+  return {
+    ...state,
+    step,
+    slide,
+    // A guide of one screen has been read to its end by being opened.
+    walked: slide === last ? { ...state.walked, [step]: true } : state.walked,
+  }
 }
 
 /** The two fields that say how an account signs in. */
@@ -213,8 +279,12 @@ export function canContinue(state: AssistantState): boolean {
     case 'signInNotice':
       return true
 
-    case 'appPassword':
+    // The box is on the guide's last screen. Every screen before it is something to read.
+    case 'appPassword': {
+      const walk = currentWalk(state)
+      if (walk !== null && walk.slide < walk.last) return true
       return state.password.length > 0
+    }
 
     case 'servers':
       return (state.imap?.host.trim() ?? '') !== '' && (state.smtp?.host.trim() ?? '') !== ''
@@ -259,14 +329,10 @@ function fallBack(state: AssistantState, reason: FallbackReason): AssistantState
   if (!signsInWithBrowser(state)) return null
   if (state.provider?.appPassword == null) return null
 
-  return {
-    ...state,
-    step: 'appPassword',
-    viaAppPassword: true,
-    fellBack: reason,
-    error: null,
-    busy: false,
-  }
+  return goTo(
+    { ...state, viaAppPassword: true, fellBack: reason, error: null, busy: false },
+    'appPassword',
+  )
 }
 
 export function reduce(state: AssistantState, action: Action): AssistantState {
@@ -277,6 +343,9 @@ export function reduce(state: AssistantState, action: Action): AssistantState {
         provider: action.provider,
         viaAppPassword: offersAppPasswordFirst(action.provider),
         fellBack: null,
+        // Another provider's guides are other guides, and none of them has been read.
+        slide: 0,
+        walked: NOT_WALKED,
         // Server fields are cleared rather than kept: carrying imap.gmail.com over into a
         // Yahoo account is a confusing failure that looks like the app being wrong.
         imap: action.provider.needsManualSetup ? DEFAULT_IMAP : null,
@@ -304,7 +373,7 @@ export function reduce(state: AssistantState, action: Action): AssistantState {
         case 'identity':
           return next
         case 'signInNotice':
-          return { ...next, step: 'appPassword' }
+          return goTo(next, 'appPassword')
         default:
           return state
       }
@@ -323,12 +392,21 @@ export function reduce(state: AssistantState, action: Action): AssistantState {
         case 'appPassword':
           // To the warning where there is one, and never straight to the browser: this is a
           // choice of route, and opening Google's page is the step after it.
-          return {
-            ...next,
-            step: state.provider.signInWarning !== null ? 'signInNotice' : 'identity',
-          }
+          return goTo(next, state.provider.signInWarning !== null ? 'signInNotice' : 'identity')
         default:
           return state
+      }
+    }
+
+    case 'skipWalk': {
+      const walk = currentWalk(state)
+      if (walk === null || !isWalkStep(state.step)) return state
+
+      return {
+        ...state,
+        slide: walk.last,
+        walked: { ...state.walked, [state.step]: true },
+        error: null,
       }
     }
 
@@ -351,6 +429,8 @@ export function reduce(state: AssistantState, action: Action): AssistantState {
       // A provider the lookup switched to starts on the route that provider offers first.
       const viaAppPassword =
         action.provider === undefined ? state.viaAppPassword : offersAppPasswordFirst(provider)
+      // And with none of that provider's guides read.
+      const walked = action.provider === undefined ? state.walked : NOT_WALKED
 
       // Only an Other account takes its servers from a lookup. iCloud and Yahoo serve a custom
       // domain from their own servers, and a lookup of that domain finds whatever its DNS or web
@@ -358,13 +438,22 @@ export function reduce(state: AssistantState, action: Action): AssistantState {
       // audit). A domain that turns out to front Google or Microsoft switches to that provider,
       // which has its own servers too; Other's defaults are cleared rather than carried over.
       if (provider?.needsManualSetup !== true) {
-        return { ...state, provider, viaAppPassword, discovery: null, imap: null, smtp: null }
+        return {
+          ...state,
+          provider,
+          viaAppPassword,
+          walked,
+          discovery: null,
+          imap: null,
+          smtp: null,
+        }
       }
 
       return {
         ...state,
         provider,
         viaAppPassword,
+        walked,
         discovery: action.discovery,
         // Prefilled from the lookup, and still editable — a probed result is a guess, and
         // `needsConfirmation` is what puts the user in front of it.
@@ -380,13 +469,24 @@ export function reduce(state: AssistantState, action: Action): AssistantState {
         case 'provider':
           return { ...state, step: 'identity', error: null }
         case 'identity':
-          return { ...state, step: afterIdentity(state), error: null }
+          return goTo({ ...state, error: null }, afterIdentity(state))
         case 'signInNotice':
-          return { ...state, step: 'testing', error: null }
-        case 'appPassword':
-          // The reason for being here has been read by now, and would be stale on the way back
-          // from a refused password.
-          return { ...state, step: 'testing', fellBack: null, error: null }
+        case 'appPassword': {
+          // Continue turns the page until the last one, and only then leaves the step.
+          const walk = currentWalk(state)
+          if (walk !== null && walk.slide < walk.last) {
+            const slide = walk.slide + 1
+            return {
+              ...state,
+              slide,
+              walked: slide === walk.last ? { ...state.walked, [state.step]: true } : state.walked,
+              error: null,
+            }
+          }
+          // The reason for being on the app password has been read by now, and would be stale
+          // on the way back from a refused one.
+          return { ...state, step: 'testing', slide: 0, fellBack: null, error: null }
+        }
         case 'servers':
           return { ...state, step: 'testing', error: null }
         case 'report':
@@ -395,7 +495,7 @@ export function reduce(state: AssistantState, action: Action): AssistantState {
           // makes people give up.
           return state.report?.ok === true
             ? { ...state, step: 'done' }
-            : { ...state, step: passwordStep(state), report: null }
+            : goTo({ ...state, report: null }, passwordStep(state))
         default:
           return state
       }
@@ -414,12 +514,18 @@ export function reduce(state: AssistantState, action: Action): AssistantState {
             error: null,
           }
         case 'signInNotice':
-        case 'appPassword':
-          return { ...state, step: 'identity', fellBack: null, error: null }
+        case 'appPassword': {
+          // Back turns the page the other way until the first one, and only then leaves.
+          const walk = currentWalk(state)
+          if (walk !== null && walk.slide > 0) {
+            return { ...state, slide: walk.slide - 1, error: null }
+          }
+          return { ...state, step: 'identity', slide: 0, fellBack: null, error: null }
+        }
         case 'servers':
           return { ...state, step: 'identity', error: null }
         case 'report':
-          return { ...state, step: passwordStep(state), report: null, error: null }
+          return goTo({ ...state, report: null, error: null }, passwordStep(state))
         default:
           return state
       }

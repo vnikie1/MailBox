@@ -146,7 +146,7 @@
   align-items: center;
 }
 
-/* --------------------------------------------------- the two steps that are read */
+/* ------------------------------------------------- the two steps that are guides */
 
 /* Body text of a step that explains something: full strength, where a note is secondary. */
 .prose {
@@ -154,37 +154,58 @@
 }
 
 /**
- * The provider's own words: the heading of a screen the user is about to meet. Set apart so
- * that it is recognised when it arrives, and plainly a quotation, not Halcyon's own warning.
+ * A step that shows a guide one screen at a time.
+ *
+ * As tall as its tallest screen from the start, so that turning the page does not move the
+ * buttons that turn it. They are under the cursor, and standing rule 6 says what is under the
+ * cursor stays there.
  */
-.quoted {
-  margin: 0;
-  padding: var(--sp-3) var(--sp-5);
-  font-weight: 600;
-  background: var(--fill-hover);
-  border-inline-start: var(--assistant-quote-rule) solid var(--separator);
-  border-radius: var(--r-sm);
-  user-select: text;
+.walkStep {
+  min-height: var(--assistant-walk-min-height);
 }
 
-/* A numbered list of things to do, in order. The numbers are the list's own. */
-.guide {
+/* One screen of a guide: which one it is, what to do, and the picture of where. */
+.walk {
   display: flex;
   flex-direction: column;
   gap: var(--sp-3);
+}
+
+.walkCount {
   margin: 0;
-  padding-inline-start: var(--assistant-guide-indent);
+  color: var(--label-3);
+  font-size: var(--t-footnote-size);
+  font-weight: var(--t-footnote-weight);
+  line-height: var(--t-footnote-leading);
 }
 
-.guideStep {
-  padding-inline-start: var(--sp-2);
+/* Two lines whether the sentence needs them or not, so the picture under it stays where it is
+   from one screen to the next. */
+.walkText {
+  min-height: calc(var(--t-body-size) * var(--t-body-leading) * 2);
+  margin: 0;
+  font-weight: 500;
 }
 
-/* The button that opens the page a step happens on. Under the step's text, not beside it:
-   beside it, a two-line step and a one-line button do not line up on anything. */
-.guideLink {
+/* The button that opens the page a screen is about. Its own row, at the picture's left edge. */
+.walkLink {
+  align-self: flex-start;
+}
+
+/* What to know if the step cannot be done as written. Secondary to the step itself. */
+.walkAside {
+  margin: 0;
+  color: var(--label-2);
+}
+
+/* The other ways on from a guide, at its foot: plain buttons with no surface, so the gap is
+   what separates them. Pushed to the bottom of the step, where they stay as the pages turn. */
+.walkDoors {
   display: flex;
-  margin-top: var(--sp-2);
+  flex-wrap: wrap;
+  gap: var(--sp-3) var(--sp-8);
+  align-items: center;
+  margin-top: auto;
 }
 
 /**

@@ -1,0 +1,151 @@
+/* The provider's screens, drawn. See GuidePictures.tsx for why they are drawn.
+ *
+ * Only colour and weight are decided here. Every size and position is in the drawing's own
+ * units, in the markup, where it scales with the picture. */
+
+.frame {
+  width: 100%;
+}
+
+.picture {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+/* ---------- the browser window ---------- */
+
+/* The page is the content colour: several of the provider's pages have no card on them, and
+   what is drawn straight on the page has to sit on the same ground as what is drawn on one. */
+.window {
+  fill: var(--bg-content);
+  stroke: var(--separator);
+}
+
+.chrome {
+  fill: var(--fill-pressed);
+}
+
+.address {
+  fill: var(--bg-content);
+  stroke: var(--separator);
+}
+
+.host {
+  fill: var(--label-2);
+}
+
+.card {
+  fill: var(--bg-content);
+  stroke: var(--separator);
+}
+
+/* A patch of the card's own colour, to break a border where a label sits on it. */
+.cardFill {
+  fill: var(--bg-content);
+}
+
+/* ---------- what is on the page ---------- */
+
+.title {
+  font-weight: 600;
+  fill: var(--label-1);
+}
+
+/* The warning page sets its heading large and plain, not bold. */
+.heading {
+  font-weight: 500;
+  fill: var(--label-1);
+}
+
+/* Google's red sign on the warning page. The one place the drawing borrows a colour from the
+   page it draws, because that sign is what the page is recognised by. */
+.danger {
+  fill: var(--destructive);
+}
+
+.onDanger {
+  fill: var(--bg-content);
+}
+
+.text {
+  fill: var(--label-1);
+}
+
+.muted {
+  fill: var(--label-2);
+}
+
+/* The provider's text that the step is not about. */
+.line {
+  fill: var(--fill-pressed);
+}
+
+.rule {
+  fill: var(--separator);
+}
+
+.outline {
+  fill: none;
+  stroke: var(--label-2);
+}
+
+/* A link, as a link looks on anybody's page: underlined. Not the accent, which is the mark's. */
+.link {
+  font-weight: 500;
+  text-decoration: underline;
+  fill: var(--label-1);
+}
+
+/* The provider's own buttons, in grey. The accent is kept for the mark, so that the one thing
+   to press is the one thing in colour, whichever of the page's buttons it is. */
+.pill {
+  fill: var(--label-2);
+}
+
+.pillText {
+  font-weight: 600;
+  fill: var(--bg-content);
+}
+
+.pillQuiet {
+  fill: none;
+  stroke: var(--label-3);
+}
+
+.pillQuietText {
+  font-weight: 600;
+  fill: var(--label-1);
+}
+
+.field {
+  fill: none;
+  stroke: var(--label-2);
+}
+
+.code {
+  fill: var(--fill-hover);
+}
+
+.codeText {
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  fill: var(--label-1);
+}
+
+/* ---------- the mark ---------- */
+
+.halo {
+  opacity: 0.16;
+  fill: var(--accent);
+}
+
+.ring {
+  fill: none;
+  stroke: var(--accent);
+}
+
+.pointer {
+  fill: var(--label-1);
+  stroke: var(--bg-content);
+}

@@ -5,6 +5,7 @@ import {
   accountShape,
   appPasswordRoute,
   canContinue,
+  currentWalk,
   looksLikeEmail,
   reduce,
   signsInWithBrowser,
@@ -15,25 +16,32 @@ import type { AppPasswordRoute } from '@/lib/generated/AppPasswordRoute'
 import type { DiagnosticReport } from '@/lib/generated/DiagnosticReport'
 import type { ProviderInfo } from '@/lib/generated/ProviderInfo'
 
+/** The app password guide: two screens at Google, then the one with the box. */
 const ROUTE: AppPasswordRoute = {
   note: 'An app password is not your Google password.',
   steps: [
     {
       text: 'Turn on 2-Step Verification.',
+      picture: 'googleTwoStep',
       link: { page: 'twoStepVerification', label: 'Open 2-Step Verification' },
+      aside: null,
     },
     {
       text: 'Create an app password and name it Halcyon.',
+      picture: 'googleAppPasswordCreate',
       link: { page: 'appPassword', label: 'Open App Passwords' },
+      aside: 'If Google still has no app passwords page for your account.',
     },
-    { text: 'Paste the 16 letters below.', link: null },
+    { text: 'Paste the 16 letters here.', picture: null, link: null, aside: null },
   ],
-  unavailable: 'If Google still has no app passwords page for your account.',
   afterFailedSignIn: 'Google limits how many people can sign in to an app it has not verified.',
   offeredFirst: false,
   imap: { host: 'imap.gmail.com', port: 993, security: 'tls' },
   smtp: { host: 'smtp.gmail.com', port: 587, security: 'startTls' },
 }
+
+/** How many times Continue is pressed on the app password guide before the box is showing. */
+const TO_THE_BOX = ROUTE.steps.length - 1
 
 /** Google signed in to with somebody's own sign-in application: no warning to explain. */
 const google: ProviderInfo = {
@@ -50,16 +58,26 @@ const google: ProviderInfo = {
   helpUrl: 'https://halcyon.unikie1.com/gmail.html',
 }
 
-/** Google as the build that ships has it: its own application, which Google has not verified. */
+/**
+ * Google as the build that ships has it: its own application, which Google has not verified.
+ * The guide to the warning is two screens here, which is enough to have a first and a last.
+ */
 const shipped: ProviderInfo = {
   ...google,
   signInWarning: {
     heading: "Google hasn't verified this app",
-    explanation: 'This is expected.',
-    steps: ['Click Advanced.', 'Click "Go to Halcyon (unsafe)".'],
+    explanation: 'That is expected.',
+    steps: [
+      { text: 'Click Advanced.', picture: 'googleWarning', link: null, aside: null },
+      {
+        text: 'Click "Go to Halcyon (unsafe)".',
+        picture: 'googleAdvanced',
+        link: null,
+        aside: null,
+      },
+    ],
   },
 }
-
 /** The same build with the switch thrown: the app password offered first. */
 const switched: ProviderInfo = { ...shipped, appPassword: { ...ROUTE, offeredFirst: true } }
 
@@ -274,6 +292,13 @@ describe('the assistant flow', () => {
   })
 })
 
+/** Presses Continue a number of times. */
+function continued(state: AssistantState, times: number): AssistantState {
+  let next = state
+  for (let press = 0; press < times; press += 1) next = reduce(next, { type: 'continue' })
+  return next
+}
+
 describe('an app password in place of the browser sign-in', () => {
   // docs/05 §2's third mitigation. Google caps an unverified application at a hundred users for
   // life, and until this existed the assistant sent every Gmail address to that sign-in.
@@ -283,9 +308,14 @@ describe('an app password in place of the browser sign-in', () => {
     return reduce(atIdentity(google), { type: 'useAppPassword' })
   }
 
-  /** The same, on the step where the password is typed. */
+  /** The same, on the first screen of the guide to making one. */
   function atAppPassword(): AssistantState {
     return reduce(withAppPassword(), { type: 'continue' })
+  }
+
+  /** The same, on the guide's last screen, where the box is. */
+  function atBox(): AssistantState {
+    return continued(atAppPassword(), TO_THE_BOX)
   }
 
   it('is still that provider’s account, saved as a password account on its own servers', () => {
@@ -308,11 +338,11 @@ describe('an app password in place of the browser sign-in', () => {
     expect(state.step).toBe('identity')
   })
 
-  it('asks for the password on a step of its own, and for no servers', () => {
+  it('asks for the password on the last screen of a step of its own, and for no servers', () => {
     // The address step has no password box now: the password comes with how to make one.
     expect(canContinue(withAppPassword())).toBe(true)
 
-    let state = atAppPassword()
+    let state = atBox()
     expect(state.step).toBe('appPassword')
     expect(canContinue(state)).toBe(false)
 
@@ -405,20 +435,122 @@ describe('an app password in place of the browser sign-in', () => {
     expect(reduce(state, { type: 'useAppPassword' })).toBe(state)
   })
 
-  it('comes back to the password after a refused one, with the route kept', () => {
-    let state = reduce(atAppPassword(), { type: 'edit', field: 'password', value: 'wrong' })
+  it('comes back to the box after a refused password, with the route kept', () => {
+    let state = reduce(atBox(), { type: 'edit', field: 'password', value: 'wrong' })
     state = reduce(state, { type: 'continue' })
     state = reduce(state, { type: 'tested', report: report(false) })
 
-    // Try Again and Back both lead to the box the password was typed in.
+    // Try Again and Back both lead to the box the password was typed in: the guide's last
+    // screen, not its first, which would be three presses from where the mistake is.
     for (const action of [{ type: 'continue' }, { type: 'back' }] as const) {
       const retry = reduce(state, action)
 
       expect(retry.step).toBe('appPassword')
+      expect(currentWalk(retry)?.slide).toBe(TO_THE_BOX)
       expect(appPasswordRoute(retry)).toBe(ROUTE)
       expect(retry.password).toBe('wrong')
       expect(retry.report).toBeNull()
     }
+  })
+})
+
+describe('a guide, one screen at a time', () => {
+  // The two steps that explain something at Google were lists, read before the browser opened
+  // and remembered, or not, once it had. Now each of Google's screens is a screen here, with a
+  // picture, and Continue turns the page.
+
+  /** On the first screen of the app password guide. */
+  function atGuide(): AssistantState {
+    let state = reduce(atIdentity(google), { type: 'useAppPassword' })
+    state = reduce(state, { type: 'continue' })
+    return state
+  }
+
+  it('opens at its first screen and says how many there are', () => {
+    const walk = currentWalk(atGuide())
+
+    expect(walk?.slide).toBe(0)
+    expect(walk?.last).toBe(TO_THE_BOX)
+    expect(walk?.steps).toBe(ROUTE.steps)
+    // And is nothing at all on a step that is not a guide.
+    expect(currentWalk(atIdentity(google))).toBeNull()
+  })
+
+  it('turns a page for each Continue, and leaves the step only after the last', () => {
+    let state = atGuide()
+
+    for (let slide = 1; slide <= TO_THE_BOX; slide += 1) {
+      // A screen to read asks for nothing before the next one.
+      expect(canContinue(state)).toBe(true)
+      state = reduce(state, { type: 'continue' })
+      expect(state.step).toBe('appPassword')
+      expect(currentWalk(state)?.slide).toBe(slide)
+    }
+
+    // The last screen is the box, and Continue there is the test, which wants a password.
+    expect(canContinue(state)).toBe(false)
+    expect(reduce(state, { type: 'continue' })).toBe(state)
+  })
+
+  it('turns back a page for each Back, and leaves by the first', () => {
+    let state = continued(atGuide(), TO_THE_BOX)
+
+    for (let slide = TO_THE_BOX - 1; slide >= 0; slide -= 1) {
+      state = reduce(state, { type: 'back' })
+      expect(state.step).toBe('appPassword')
+      expect(currentWalk(state)?.slide).toBe(slide)
+    }
+
+    expect(reduce(state, { type: 'back' }).step).toBe('identity')
+  })
+
+  it('can be skipped to its last screen by someone who has done this before', () => {
+    const state = reduce(atGuide(), { type: 'skipWalk' })
+
+    expect(currentWalk(state)?.slide).toBe(TO_THE_BOX)
+    expect(state.step).toBe('appPassword')
+    // Not a thing any other step has.
+    const identity = atIdentity(google)
+    expect(reduce(identity, { type: 'skipWalk' })).toBe(identity)
+  })
+
+  it('opens at the end the second time, having been read to the end the first', () => {
+    // Read to the box, back to the address, and forward again.
+    let state = continued(atGuide(), TO_THE_BOX)
+    for (let press = 0; press <= TO_THE_BOX; press += 1) state = reduce(state, { type: 'back' })
+    expect(state.step).toBe('identity')
+
+    state = reduce(state, { type: 'continue' })
+    expect(currentWalk(state)?.slide).toBe(TO_THE_BOX)
+  })
+
+  it('opens at the beginning again if it was left half read', () => {
+    let state = reduce(atGuide(), { type: 'continue' })
+    expect(currentWalk(state)?.slide).toBe(1)
+
+    state = reduce(state, { type: 'back' })
+    state = reduce(state, { type: 'back' })
+    expect(state.step).toBe('identity')
+
+    expect(currentWalk(reduce(state, { type: 'continue' }))?.slide).toBe(0)
+  })
+
+  it('is unread again for another provider', () => {
+    let state = continued(atGuide(), TO_THE_BOX)
+    expect(state.walked.appPassword).toBe(true)
+
+    state = reduce(state, { type: 'pickProvider', provider: shipped })
+    expect(state.walked).toEqual({ signInNotice: false, appPassword: false })
+    expect(state.slide).toBe(0)
+  })
+
+  it('leaves no page number behind on the steps that have none', () => {
+    let state = continued(atGuide(), TO_THE_BOX)
+    state = reduce(state, { type: 'edit', field: 'password', value: 'abcd efgh ijkl mnop' })
+    state = reduce(state, { type: 'continue' })
+
+    expect(state.step).toBe('testing')
+    expect(state.slide).toBe(0)
   })
 })
 
@@ -427,19 +559,28 @@ describe('a warning the browser is about to show', () => {
   // application, and the way past it is a link marked "unsafe". Met cold, that is a reason to
   // close the browser. So it is said first.
 
-  /** The build that ships, with an address typed, on the step that explains the warning. */
+  const SCREENS = shipped.signInWarning?.steps.length ?? 0
+
+  /** The build that ships, with an address typed, on the first screen that explains the warning. */
   function atNotice(): AssistantState {
     return reduce(atIdentity(shipped), { type: 'continue' })
   }
 
-  it('is explained before the browser opens', () => {
-    const state = atNotice()
+  it('is explained before the browser opens, a screen at a time', () => {
+    let state = atNotice()
 
     expect(state.step).toBe('signInNotice')
     expect(titleFor(state)).toBe('Before You Sign In to Google')
-    // Something to read, with nothing to fill in.
-    expect(canContinue(state)).toBe(true)
-    // Only then the browser.
+    expect(currentWalk(state)).toMatchObject({ slide: 0, last: SCREENS - 1 })
+
+    // Something to read, with nothing to fill in, on every screen of it.
+    for (let screen = 1; screen < SCREENS; screen += 1) {
+      expect(canContinue(state)).toBe(true)
+      state = reduce(state, { type: 'continue' })
+      expect(state.step).toBe('signInNotice')
+    }
+
+    // Only after the last of them, the browser.
     expect(reduce(state, { type: 'continue' }).step).toBe('testing')
   })
 
@@ -447,13 +588,17 @@ describe('a warning the browser is about to show', () => {
     expect(reduce(atIdentity(google), { type: 'continue' }).step).toBe('testing')
   })
 
-  it('offers the app password in its place', () => {
-    const state = reduce(atNotice(), { type: 'useAppPassword' })
+  it('offers the app password in its place, from any of its screens', () => {
+    for (const read of [0, SCREENS - 1]) {
+      const state = reduce(continued(atNotice(), read), { type: 'useAppPassword' })
 
-    expect(state.step).toBe('appPassword')
-    expect(appPasswordRoute(state)).toBe(ROUTE)
-    // Chosen, not fallen back to: there is nothing to explain.
-    expect(state.fellBack).toBeNull()
+      expect(state.step).toBe('appPassword')
+      expect(appPasswordRoute(state)).toBe(ROUTE)
+      // The other guide starts at its own beginning, wherever this one had got to.
+      expect(currentWalk(state)?.slide).toBe(0)
+      // Chosen, not fallen back to: there is nothing to explain.
+      expect(state.fellBack).toBeNull()
+    }
   })
 
   it('is where the way back from the app password leads, never straight to the browser', () => {
@@ -464,7 +609,7 @@ describe('a warning the browser is about to show', () => {
     expect(signsInWithBrowser(state)).toBe(true)
   })
 
-  it('goes back to the address from either of the two', () => {
+  it('goes back to the address from the first screen of either', () => {
     expect(reduce(atNotice(), { type: 'back' }).step).toBe('identity')
     expect(reduce(reduce(atNotice(), { type: 'useAppPassword' }), { type: 'back' }).step).toBe(
       'identity',
@@ -477,11 +622,10 @@ describe('a browser sign-in that did not finish', () => {
   // which is what happens to the hundred-and-first person, and tells the application nothing.
   // All Halcyon sees is a sign-in that was cancelled, or ran out of time, or was turned down.
 
-  /** Waiting for the browser, having read the warning. */
+  /** Waiting for the browser, having read whatever there was to read first. */
   function waiting(provider: ProviderInfo = shipped): AssistantState {
-    let state = atIdentity(provider)
-    state = reduce(state, { type: 'continue' })
-    if (state.step === 'signInNotice') state = reduce(state, { type: 'continue' })
+    let state = reduce(atIdentity(provider), { type: 'continue' })
+    while (state.step === 'signInNotice') state = reduce(state, { type: 'continue' })
     return reduce(state, { type: 'busy', busy: true })
   }
 
@@ -502,6 +646,8 @@ describe('a browser sign-in that did not finish', () => {
       expect(state.step, reason).toBe('appPassword')
       expect(appPasswordRoute(state), reason).toBe(ROUTE)
       expect(state.fellBack, reason).toBe(reason)
+      // At the beginning of the guide: this is somebody who has never seen it.
+      expect(currentWalk(state)?.slide, reason).toBe(0)
       // The step says what happened. A red line under it as well would be saying it twice.
       expect(state.error, reason).toBeNull()
       expect(state.busy, reason).toBe(false)
@@ -532,9 +678,11 @@ describe('a browser sign-in that did not finish', () => {
     expect(state.fellBack).toBeNull()
   })
 
-  it('forgets the reason once the password has been tried', () => {
+  it('keeps the reason through the guide, and forgets it once the password has been tried', () => {
     let state = reduce(waiting(), { type: 'cancelled' })
-    // Typing does not hide why the step is showing.
+
+    // Turning the pages does not hide why the step is showing, and nor does typing.
+    state = continued(state, TO_THE_BOX)
     state = reduce(state, { type: 'edit', field: 'password', value: 'wrong' })
     expect(state.fellBack).toBe('cancelled')
 
@@ -553,6 +701,9 @@ describe('a browser sign-in that did not finish', () => {
     const again = reduce(fallen, { type: 'useBrowserSignIn' })
     expect(again.step).toBe('signInNotice')
     expect(again.fellBack).toBeNull()
+    // The pictures of the warning have been seen: the second try opens on the last of them,
+    // one press from the browser.
+    expect(currentWalk(again)).toMatchObject({ slide: 1, last: 1 })
 
     expect(reduce(fallen, { type: 'back' }).fellBack).toBeNull()
   })
@@ -561,6 +712,7 @@ describe('a browser sign-in that did not finish', () => {
     // The test of a password account is not a browser sign-in, whatever its error is called.
     let state = reduce(atIdentity(shipped), { type: 'continue' })
     state = reduce(state, { type: 'useAppPassword' })
+    state = continued(state, TO_THE_BOX)
     state = reduce(state, { type: 'edit', field: 'password', value: 'abcd efgh ijkl mnop' })
     state = reduce(state, { type: 'continue' })
     expect(state.step).toBe('testing')
@@ -577,37 +729,38 @@ describe('the switch: the app password offered first', () => {
   // `GOOGLE_OFFERS_FIRST` in the core. One value in any one build, and the other position ships
   // when Google's count nears its cap. It must not be met for the first time by users.
 
-  it('starts a Google account on the app password', () => {
+  /** The switched build, with an address typed, on the first screen of the app password guide. */
+  function atGuide(): AssistantState {
     let state = reduce(INITIAL, { type: 'pickProvider', provider: switched })
-    expect(appPasswordRoute(state)).not.toBeNull()
-
     state = reduce(state, { type: 'continue' })
     state = reduce(state, { type: 'edit', field: 'email', value: 'ada@example.test' })
-    state = reduce(state, { type: 'continue' })
+    return reduce(state, { type: 'continue' })
+  }
 
+  it('starts a Google account on the app password', () => {
+    expect(
+      appPasswordRoute(reduce(INITIAL, { type: 'pickProvider', provider: switched })),
+    ).not.toBeNull()
+
+    const state = atGuide()
     expect(state.step).toBe('appPassword')
+    expect(currentWalk(state)?.slide).toBe(0)
     // Offered, not fallen back to.
     expect(state.fellBack).toBeNull()
   })
 
   it('keeps the browser sign-in as the second choice, behind its warning', () => {
-    let state = reduce(INITIAL, { type: 'pickProvider', provider: switched })
-    state = reduce(state, { type: 'continue' })
-    state = reduce(state, { type: 'edit', field: 'email', value: 'ada@example.test' })
-    state = reduce(state, { type: 'continue' })
-    state = reduce(state, { type: 'useBrowserSignIn' })
+    let state = reduce(atGuide(), { type: 'useBrowserSignIn' })
 
     expect(state.step).toBe('signInNotice')
-    expect(reduce(state, { type: 'continue' }).step).toBe('testing')
     expect(signsInWithBrowser(state)).toBe(true)
+
+    while (state.step === 'signInNotice') state = reduce(state, { type: 'continue' })
+    expect(state.step).toBe('testing')
   })
 
   it('goes back to the tile on the app password again', () => {
-    let state = reduce(INITIAL, { type: 'pickProvider', provider: switched })
-    state = reduce(state, { type: 'continue' })
-    state = reduce(state, { type: 'edit', field: 'email', value: 'ada@example.test' })
-    state = reduce(state, { type: 'continue' })
-    state = reduce(state, { type: 'useBrowserSignIn' })
+    let state = reduce(atGuide(), { type: 'useBrowserSignIn' })
     state = reduce(state, { type: 'back' })
     state = reduce(state, { type: 'back' })
 

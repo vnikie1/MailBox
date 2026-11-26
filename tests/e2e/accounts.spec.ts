@@ -189,26 +189,43 @@ test.describe('the account assistant', () => {
     await page.waitForTimeout(700)
     await dialog.getByRole('button', { name: 'Continue' }).click()
 
-    // How to make one, in order, with a door to each of Google's two pages, and told which
-    // password this is not.
+    // How to make one, a screen at a time, each with a picture of Google's page and a door to
+    // it, and told first which password this is not.
     await expect(
       dialog.getByRole('heading', { name: 'Sign In with an App Password' }),
     ).toBeVisible()
     await expect(dialog).toContainText('not your Google password')
-    const steps = dialog.getByRole('list', { name: 'How to make an app password' })
-    await expect(steps.getByRole('listitem')).toHaveCount(3)
-    await expect(steps.getByRole('listitem').first()).toContainText('2-Step Verification')
+
+    await expect(dialog).toContainText('Step 1 of 4')
+    await expect(dialog).toContainText('Turn on 2-Step Verification for your Google account')
+    await expect(dialog.locator('[data-picture="googleTwoStep"]')).toBeVisible()
     await expect(dialog.getByRole('button', { name: 'Open 2-Step Verification' })).toBeVisible()
+    await expect(dialog.getByLabel('App Password', { exact: true })).toHaveCount(0)
+
+    await dialog.getByRole('button', { name: 'Next' }).click()
+    await expect(dialog).toContainText('Step 2 of 4')
+    await expect(dialog.locator('[data-picture="googleAppPasswordCreate"]')).toContainText('Create')
     await expect(dialog.getByRole('button', { name: 'Open App Passwords' })).toBeVisible()
+    // What it means when Google has no such page, on the screen about that page.
     await expect(dialog).toContainText('Advanced Protection')
 
-    // Straight to the test. Google's servers are not a question to ask anyone.
+    await dialog.getByRole('button', { name: 'Next' }).click()
+    await expect(dialog).toContainText('Step 3 of 4')
+    await expect(dialog.locator('[data-picture="googleAppPasswordShown"]')).toContainText(
+      'abcd efgh ijkl mnop',
+    )
+
+    // The last screen is the box. Straight from it to the test: Google's servers are not a
+    // question to ask anyone.
+    await dialog.getByRole('button', { name: 'Next' }).click()
+    await expect(dialog).toContainText('Step 4 of 4')
+    await expect(dialog.locator('[data-picture]')).toHaveCount(0)
     await dialog.getByLabel('App Password', { exact: true }).fill('abcd efgh ijkl mnop')
     await dialog.getByRole('button', { name: 'Continue' }).click()
     await expect(dialog.getByRole('heading', { name: 'Could Not Connect' })).toBeVisible()
     await expect(dialog.getByText('Incoming (IMAP)')).toHaveCount(0)
 
-    // Back to the box, with what was typed still in it.
+    // Back to the box, not to the first picture, with what was typed still in it.
     await dialog.getByRole('button', { name: 'Try Again' }).click()
     await expect(dialog.getByLabel('App Password', { exact: true })).toHaveValue(
       'abcd efgh ijkl mnop',
@@ -234,24 +251,33 @@ test.describe('the account assistant', () => {
 
     await dialog.getByLabel('Email Address').fill('ada@gmail.com')
     await dialog.getByRole('button', { name: 'Continue' }).click()
-
-    await expect(dialog.getByLabel('App Password', { exact: true })).toBeVisible()
+    await expect(dialog).toContainText('Step 1 of 4')
     await expect(dialog.getByRole('button', { name: 'Sign In with Google Instead' })).toHaveCount(0)
 
-    // Microsoft has no such route: basic authentication is switched off there.
-    await dialog.getByRole('button', { name: 'Back' }).click()
+    // Somebody who already has one need not be shown how to make it.
+    await dialog.getByRole('button', { name: 'I Already Have One' }).click()
+    await expect(dialog.getByLabel('App Password', { exact: true })).toBeVisible()
+    await expect(dialog.getByRole('button', { name: 'I Already Have One' })).toHaveCount(0)
+
+    // Microsoft has no such route: basic authentication is switched off there. Back through
+    // the guide's screens to the address, and from the address to the tiles.
+    for (let screen = 4; screen >= 1; screen -= 1) {
+      await dialog.getByRole('button', { name: 'Back' }).click()
+    }
+    await expect(dialog.getByLabel('Email Address')).toHaveValue('ada@gmail.com')
     await dialog.getByRole('button', { name: 'Back' }).click()
     await page.getByRole('radio', { name: /Microsoft/ }).click()
     await expect(dialog.getByRole('button', { name: 'Use an App Password Instead' })).toHaveCount(0)
   })
 
-  test('says what Google will show before the browser opens, in the build that ships', async ({
+  test('shows what Google will show before the browser opens, in the build that ships', async ({
     page,
   }) => {
     // The build that ships carries its own sign-in application, which Google has not verified
     // and, the assessment having been declined on 2026-11-26, never will. So every browser
     // sign-in meets "Google hasn't verified this app", with the way past it behind a link
-    // marked "unsafe". Said first, it is a step in a list. Met cold, it is a reason to leave.
+    // marked "unsafe". Shown first, a screen at a time with the thing to press marked, it is
+    // four pictures. Met cold, it is a reason to leave.
     await page.goto('/?settings=1&pane=accounts&builtin-clients=google')
     await page.getByRole('button', { name: 'Add Account' }).click()
     await page.getByRole('radio', { name: /Google/ }).click()
@@ -267,30 +293,54 @@ test.describe('the account assistant', () => {
     await expect(
       dialog.getByRole('heading', { name: 'Before You Sign In to Google' }),
     ).toBeVisible()
-    await expect(dialog).toContainText("Google hasn't verified this app")
-    await expect(dialog).toContainText('This is expected')
+    await expect(dialog).toContainText("shows a warning: “Google hasn't verified this app”")
+    await expect(dialog).toContainText('That is expected')
 
-    const steps = dialog.getByRole('list', { name: 'To carry on past the warning' })
-    await expect(steps.getByRole('listitem')).toHaveCount(4)
-    await expect(steps).toContainText('Click Advanced')
-    await expect(steps).toContainText('Go to Halcyon (unsafe)')
+    // Google's four screens, in the order they come, each with what to press.
+    const screens = [
+      { picture: 'googleAccount', says: 'accounts.google.com', drawn: 'Choose an account' },
+      { picture: 'googleWarning', says: 'Click Advanced', drawn: 'BACK TO SAFETY' },
+      { picture: 'googleAdvanced', says: 'Go to Halcyon (unsafe)', drawn: 'Hide Advanced' },
+      { picture: 'googleConsent', says: 'Click Continue', drawn: 'email from Gmail' },
+    ]
+
+    for (const [index, screen] of screens.entries()) {
+      await expect(dialog).toContainText(`Step ${String(index + 1)} of 4`)
+      await expect(dialog).toContainText(screen.says)
+      await expect(dialog.locator(`[data-picture="${screen.picture}"]`)).toContainText(screen.drawn)
+      // The way in with no warning, and the page of instructions, on every one of them.
+      await expect(
+        dialog.getByRole('button', { name: 'Use an App Password Instead' }),
+      ).toBeVisible()
+      await expect(dialog.getByRole('button', { name: 'Full Instructions' })).toBeVisible()
+
+      if (index < screens.length - 1) {
+        // Not yet: the browser opens after the last screen and not before.
+        await expect(dialog.getByRole('button', { name: 'Continue to Google' })).toHaveCount(0)
+        await dialog.getByRole('button', { name: 'Next' }).click()
+      }
+    }
 
     // The one Continue that leaves the app says where it goes.
     await expect(dialog.getByRole('button', { name: 'Continue to Google' })).toBeEnabled()
-    await expect(dialog.getByRole('button', { name: 'Full Instructions' })).toBeVisible()
 
-    // The way in with no warning at all, and the way back from it: to here, not to the browser.
+    // The other way in starts at its own beginning. The way back from it comes here, not to
+    // the browser, and to the last screen, since the pictures have been seen.
     await dialog.getByRole('button', { name: 'Use an App Password Instead' }).click()
     await expect(
       dialog.getByRole('heading', { name: 'Sign In with an App Password' }),
     ).toBeVisible()
+    await expect(dialog).toContainText('Step 1 of 4')
     await dialog.getByRole('button', { name: 'Sign In with Google Instead' }).click()
     await expect(
       dialog.getByRole('heading', { name: 'Before You Sign In to Google' }),
     ).toBeVisible()
+    await expect(dialog).toContainText('Step 4 of 4')
 
-    // Back is the address, with what was typed.
-    await dialog.getByRole('button', { name: 'Back' }).click()
+    // Back turns the pages the other way, and then is the address, with what was typed.
+    for (let screen = 4; screen >= 1; screen -= 1) {
+      await dialog.getByRole('button', { name: 'Back' }).click()
+    }
     await expect(dialog.getByLabel('Email Address')).toHaveValue('ada@gmail.com')
   })
 
@@ -311,13 +361,15 @@ test.describe('the account assistant', () => {
     await expect(
       dialog.getByRole('heading', { name: 'Sign In with an App Password' }),
     ).toBeVisible()
+    await expect(dialog).toContainText('Step 1 of 4')
 
-    // The browser sign-in is second, not gone, and still behind its warning.
+    // The browser sign-in is second, not gone, and still behind its warning, from the start.
     await dialog.getByRole('button', { name: 'Sign In with Google Instead' }).click()
     await expect(
       dialog.getByRole('heading', { name: 'Before You Sign In to Google' }),
     ).toBeVisible()
-    await expect(dialog.getByRole('button', { name: 'Continue to Google' })).toBeEnabled()
+    await expect(dialog).toContainText('Step 1 of 4')
+    await expect(dialog.getByRole('button', { name: 'Next' })).toBeEnabled()
   })
 
   test('asks an Other account for its servers, and a known provider for none', async ({ page }) => {

@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -17,27 +17,31 @@ import { ToastProvider } from '@/ui'
  * itself, because the part that can go wrong is what is sent to the core: the account has to be
  * an Other account on Google's servers, or nothing downstream treats it as Gmail.
  *
- * Since 2026-11-26 the password has a step of its own, which says how to make one in order.
- * Before that it was a box on the address step with one paragraph under it.
+ * Since 2026-11-26 the password has a step of its own, which shows how to make one a screen at
+ * a time, each with a picture of Google's page and the thing to press marked on it. The box is
+ * the last screen. Before that it was a box on the address step with one paragraph under it.
  */
 
 const NOTE = 'An app password is not your Google password.'
-const UNAVAILABLE = 'If Google still has no app passwords page for your account.'
+const ASIDE = 'If Google still has no app passwords page for your account.'
 
 const ROUTE: AppPasswordRoute = {
   note: NOTE,
   steps: [
     {
       text: 'Turn on 2-Step Verification.',
+      picture: 'googleTwoStep',
       link: { page: 'twoStepVerification', label: 'Open 2-Step Verification' },
+      aside: null,
     },
     {
       text: 'Create an app password and name it Halcyon.',
+      picture: 'googleAppPasswordCreate',
       link: { page: 'appPassword', label: 'Open App Passwords' },
+      aside: ASIDE,
     },
-    { text: 'Paste the 16 letters below.', link: null },
+    { text: 'Paste the 16 letters here.', picture: null, link: null, aside: null },
   ],
-  unavailable: UNAVAILABLE,
   afterFailedSignIn: 'Google limits how many people can sign in.',
   offeredFirst: false,
   imap: { host: 'imap.gmail.com', port: 993, security: 'tls' },
@@ -126,11 +130,22 @@ async function chooseAppPassword() {
   await userEvent.click(screen.getByRole('button', { name: 'Use an App Password Instead' }))
 }
 
-/** The same, with an address typed and the step that asks for the password reached. */
-async function reachAppPassword() {
+/** The same, with an address typed and the first screen of the guide reached. */
+async function reachGuide() {
   await chooseAppPassword()
   await userEvent.type(screen.getByLabelText('Email Address'), 'ada@gmail.com')
   await userEvent.click(screen.getByRole('button', { name: 'Continue' }))
+}
+
+/** The same, on the guide's last screen, by the door for someone who already has a password. */
+async function reachBox() {
+  await reachGuide()
+  await userEvent.click(screen.getByRole('button', { name: 'I Already Have One' }))
+}
+
+/** Which of the provider's screens is drawn on this one, by its name. */
+function pictured(): string | null {
+  return document.querySelector('[data-picture]')?.getAttribute('data-picture') ?? null
 }
 
 describe('a Google account with an app password', () => {
@@ -143,32 +158,65 @@ describe('a Google account with an app password', () => {
     expect(screen.getByText(/shows how to make an app password/)).toBeInTheDocument()
   })
 
-  it('has a step that says how to make one, in order, above the box', async () => {
-    await reachAppPassword()
+  it('shows how to make one a screen at a time, each with its picture, and the box last', async () => {
+    await reachGuide()
 
     expect(
       screen.getByRole('heading', { name: 'Sign In with an App Password' }),
     ).toBeInTheDocument()
     expect(screen.getByText(NOTE)).toBeInTheDocument()
-
-    const steps = within(
-      screen.getByRole('list', { name: 'How to make an app password' }),
-    ).getAllByRole('listitem')
-    expect(steps.map((step) => step.textContent)).toEqual([
-      'Turn on 2-Step Verification.Open 2-Step Verification',
-      'Create an app password and name it Halcyon.Open App Passwords',
-      'Paste the 16 letters below.',
-    ])
-
-    expect(screen.getByLabelText('App Password')).toBeInTheDocument()
-    // And what it means when Google has no such page.
-    expect(screen.getByText(UNAVAILABLE)).toBeInTheDocument()
     // Nothing brought the user here but their own choice, so there is nothing to explain.
     expect(screen.queryByRole('status')).not.toBeInTheDocument()
+
+    // The first of Google's pages, and nothing of the others.
+    expect(screen.getByText('Step 1 of 3')).toBeInTheDocument()
+    expect(screen.getByText('Turn on 2-Step Verification.')).toBeInTheDocument()
+    expect(pictured()).toBe('googleTwoStep')
+    expect(screen.queryByLabelText('App Password')).not.toBeInTheDocument()
+    expect(screen.queryByText(ASIDE)).not.toBeInTheDocument()
+
+    // Continue turns the page, and is called Next while it does.
+    expect(screen.queryByRole('button', { name: 'Continue' })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Next' }))
+
+    expect(screen.getByText('Step 2 of 3')).toBeInTheDocument()
+    expect(screen.getByText('Create an app password and name it Halcyon.')).toBeInTheDocument()
+    expect(pictured()).toBe('googleAppPasswordCreate')
+    // What it means when Google has no such page, on the screen about that page.
+    expect(screen.getByText(ASIDE)).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Next' }))
+
+    // The last screen is done here, and its picture is the box itself.
+    expect(screen.getByText('Step 3 of 3')).toBeInTheDocument()
+    expect(pictured()).toBeNull()
+    expect(screen.getByLabelText('App Password')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Continue' })).toBeDisabled()
+  })
+
+  it('turns back a screen at a time, and then to the address', async () => {
+    await reachGuide()
+    await userEvent.click(screen.getByRole('button', { name: 'Next' }))
+
+    await userEvent.click(screen.getByRole('button', { name: 'Back' }))
+    expect(screen.getByText('Step 1 of 3')).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Back' }))
+    expect(screen.getByLabelText('Email Address')).toHaveValue('ada@gmail.com')
+  })
+
+  it('lets someone who already has one go straight to the box', async () => {
+    await reachGuide()
+
+    await userEvent.click(screen.getByRole('button', { name: 'I Already Have One' }))
+
+    expect(screen.getByLabelText('App Password')).toBeInTheDocument()
+    // The door has been used. It is not offered on the screen it leads to.
+    expect(screen.queryByRole('button', { name: 'I Already Have One' })).not.toBeInTheDocument()
   })
 
   it('is tested as an Other account on Google’s servers, with no server form', async () => {
-    await reachAppPassword()
+    await reachBox()
 
     await userEvent.type(screen.getByLabelText('App Password'), 'abcd efgh ijkl mnop')
     await userEvent.click(screen.getByRole('button', { name: 'Continue' }))
@@ -189,12 +237,13 @@ describe('a Google account with an app password', () => {
   })
 
   it('comes back to the box after a refused password, with the password still in it', async () => {
-    await reachAppPassword()
+    await reachBox()
 
     await userEvent.type(screen.getByLabelText('App Password'), 'not the one')
     await userEvent.click(screen.getByRole('button', { name: 'Continue' }))
     await userEvent.click(await screen.findByRole('button', { name: 'Try Again' }))
 
+    // The box, not the first picture: three presses from where the mistake is.
     expect(screen.getByLabelText('App Password')).toHaveValue('not the one')
   })
 
@@ -209,10 +258,11 @@ describe('a Google account with an app password', () => {
     expect(screen.getByText(/shows how to make an app password/)).toBeInTheDocument()
   })
 
-  it('opens each page by name and never by address', async () => {
-    await reachAppPassword()
+  it('opens each page from its own screen, by name and never by address', async () => {
+    await reachGuide()
 
     await userEvent.click(screen.getByRole('button', { name: 'Open 2-Step Verification' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Next' }))
     await userEvent.click(screen.getByRole('button', { name: 'Open App Passwords' }))
     await userEvent.click(screen.getByRole('button', { name: 'Full Instructions' }))
 
@@ -235,7 +285,7 @@ describe('a Google account with an app password', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Sign In with Google Instead' }))
 
     // Back on the address step, on the browser's side of it. Not in the browser.
-    expect(screen.queryByLabelText('App Password')).not.toBeInTheDocument()
+    expect(screen.queryByText('Step 1 of 3')).not.toBeInTheDocument()
     expect(screen.getByText('Sign in happens in your browser.')).toBeInTheDocument()
     expect(screen.getByLabelText('Email Address')).toHaveValue('ada@gmail.com')
   })
@@ -256,7 +306,7 @@ describe('a Google account with an app password', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Continue' }))
 
-    expect(screen.getByLabelText('App Password')).toBeInTheDocument()
+    expect(screen.getByText('Step 1 of 3')).toBeInTheDocument()
     // ...or on this one.
     expect(
       screen.queryByRole('button', { name: 'Sign In with Google Instead' }),
@@ -292,6 +342,7 @@ describe('with the switch thrown, so that the app password is offered first', ()
     expect(
       screen.getByRole('heading', { name: 'Sign In with an App Password' }),
     ).toBeInTheDocument()
+    expect(screen.getByText('Step 1 of 3')).toBeInTheDocument()
     // The browser sign-in is second, not gone.
     expect(screen.getByRole('button', { name: 'Sign In with Google Instead' })).toBeInTheDocument()
   })

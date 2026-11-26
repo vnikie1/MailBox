@@ -1095,16 +1095,30 @@ export function providersList(): ProviderInfo[] {
         steps: [
           {
             text: 'Turn on 2-Step Verification for your Google account, if it is not on already. Google only makes app passwords for accounts that have it.',
+            picture: 'googleTwoStep',
             link: { page: 'twoStepVerification', label: 'Open 2-Step Verification' },
+            aside: null,
           },
           {
-            text: 'Create an app password and name it Halcyon. Google shows 16 letters.',
+            text: "Open Google's app passwords page. Type Halcyon as the name and press Create.",
+            picture: 'googleAppPasswordCreate',
             link: { page: 'appPassword', label: 'Open App Passwords' },
+            aside:
+              'If Google still has no app passwords page for your account, its 2-Step Verification uses only a security key, or the account belongs to a workplace or school, or it has Advanced Protection.',
           },
-          { text: 'Paste the 16 letters below. The spaces do not matter.', link: null },
+          {
+            text: 'Google shows 16 letters, and shows them only once. Copy them.',
+            picture: 'googleAppPasswordShown',
+            link: null,
+            aside: null,
+          },
+          {
+            text: 'Paste the 16 letters here. The spaces do not matter.',
+            picture: null,
+            link: null,
+            aside: null,
+          },
         ],
-        unavailable:
-          'If Google still has no app passwords page for your account, its 2-Step Verification uses only a security key, or the account belongs to a workplace or school, or it has Advanced Protection.',
         afterFailedSignIn:
           'Google limits how many people can sign in to an app it has not verified, and may show an error where the sign-in should be. An app password has no such limit.',
         offeredFirst: appPasswordFirst(),
@@ -1118,12 +1132,32 @@ export function providersList(): ProviderInfo[] {
           ? {
               heading: "Google hasn't verified this app",
               explanation:
-                'This is expected. Google verifies an app that reads Gmail only after a security audit that is paid for every year, and Halcyon is free and has not bought one. Your mail still goes only between Google and this PC.',
+                'That is expected: Google verifies an app that reads Gmail only after a security audit that is paid for every year, and Halcyon is free and has not bought one. Your mail still goes only between Google and this PC.',
               steps: [
-                'Choose your Google account.',
-                'Click Advanced.',
-                'Click "Go to Halcyon (unsafe)". Google adds "unsafe" for every app it has not verified.',
-                'Click Continue, which lets Halcyon read and send your mail.',
+                {
+                  text: "Your browser opens on Google's sign-in page, at accounts.google.com. Choose your account or sign in, if Google asks.",
+                  picture: 'googleAccount',
+                  link: null,
+                  aside: null,
+                },
+                {
+                  text: 'Google shows this warning for every app it has not verified. Click Advanced, not "BACK TO SAFETY".',
+                  picture: 'googleWarning',
+                  link: null,
+                  aside: null,
+                },
+                {
+                  text: 'Click "Go to Halcyon (unsafe)". Google adds "unsafe" for every app it has not verified.',
+                  picture: 'googleAdvanced',
+                  link: null,
+                  aside: null,
+                },
+                {
+                  text: 'Google asks whether Halcyon may read and send your mail. Click Continue, at the foot of the page.',
+                  picture: 'googleConsent',
+                  link: null,
+                  aside: null,
+                },
               ],
             }
           : null,

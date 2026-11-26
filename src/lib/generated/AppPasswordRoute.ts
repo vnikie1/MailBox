@@ -18,14 +18,11 @@ export type AppPasswordRoute = {
  */
 note: string, 
 /**
- * What the user does at the provider, in order. One note under a password box was not
- * enough: it named a page and a setting and left the order to be worked out.
+ * What the user does at the provider, in order, one step to a screen. One note under a
+ * password box was not enough: it named a page and a setting and left the order to be
+ * worked out. The last step is done in the assistant, and is where the box goes.
  */
 steps: Array<GuideStep>, 
-/**
- * What is likely when the provider will not make one for this account.
- */
-unavailable: string, 
 /**
  * What to say when the browser sign-in did not finish and this is the way on.
  */

@@ -70,7 +70,7 @@ three months without a submission. Submit before **25 November 2026**, or re-res
 
 | | |
 | --- | --- |
-| File | `src-tauri/target/msix/Halcyon_1.0.3.0_x64.msix` (10,502,632 bytes, built 2026-11-26, **not yet submitted**). Before it: 1.0.2.0 (10,498,915 bytes, submission 4 on 2026-11-25, live in the Store by 2026-11-26), 1.0.1.0 and 1.0.0.0. All **unsigned**, which is what the Store wants: Microsoft signs it on ingestion |
+| File | `src-tauri/target/msix/Halcyon_1.0.3.0_x64.msix` (10,505,384 bytes, built 2026-11-26 with the picture guides in it, **not yet submitted**). Before it: 1.0.2.0 (10,498,915 bytes, submission 4 on 2026-11-25, live in the Store by 2026-11-26), 1.0.1.0 and 1.0.0.0. All **unsigned**, which is what the Store wants: Microsoft signs it on ingestion |
 | Built by | `powershell -ExecutionPolicy Bypass -File tools/make-msix.ps1` (updater compiled out, checked in the binary) |
 | Identity | `Unikie1.HalcyonMail` · `CN=AFB09E9D-38C1-4779-9510-AF7E1F2C78F4` · `Unikie1` · `1.0.3.0` · x64 |
 | Minimum OS | Windows 11 (10.0.22000.0) |
@@ -191,8 +191,8 @@ release notes. For 1.0.3.0 (built 2026-11-26, not yet submitted), the Google sig
 ```text
 Version 1.0.3 makes adding a Gmail account easier to get right.
 
-• Before your browser opens, Halcyon says what Google is about to show (its "Google hasn't verified this app" warning), why it appears, and what to press.
-• The app password route now has step-by-step instructions, with a button for each of Google's pages.
+• Before your browser opens, Halcyon shows each of Google's screens in turn, with a picture and the thing to press marked. That includes Google's "Google hasn't verified this app" warning, and why it appears.
+• The app password route is shown the same way: a picture of each of Google's pages, with a button that opens it.
 • If the Google sign-in does not finish, Halcyon takes you to the app password steps instead of leaving you where you started.
 ```
 
@@ -379,8 +379,8 @@ To test:
 1. Start Halcyon. With no account yet, the welcome screen opens. Choose "Add your account".
 2. Choose Google and press Continue.
 3. Enter the test account's address and press Continue.
-4. A page called "Before You Sign In to Google" appears. Choose "Use an App Password Instead".
-5. Paste the app password from the Credentials section into "App Password" and press Continue.
+4. A page called "Before You Sign In to Google" appears, with pictures of Google's sign-in. Choose "Use an App Password Instead", at the bottom left.
+5. Halcyon shows how to make an app password. One has been made already, so choose "I Already Have One". Paste the app password from the Credentials section into "App Password" and press Continue.
 6. Halcyon checks both mail servers and shows "Account Ready". Press Add Account, then Start reading.
 7. The Inbox appears within a few seconds. Select a message to read it.
 8. Press Ctrl+N, or the pencil button, to write a message. Send one to the same address to watch it arrive.
@@ -392,7 +392,7 @@ Halcyon has no server and collects no data. Everything it stores is on the PC, u
 ```
 
 If the switch is ever thrown (`GOOGLE_OFFERS_FIRST`, see `src-tauri/oauth/README.md`), step 4 goes:
-the app password step then follows the address with nothing to choose.
+the app password step then follows the address with nothing to choose, and step 5 stands.
 
 ---
 

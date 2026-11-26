@@ -11005,3 +11005,136 @@ scared and just quit the app"_; and that there is a way on when the hundred-user
   and names a releases page. It has been in the Store since October. Told to the user.
 - The count on Google's Audience page should be looked at now and then. Nothing else will say
   when the switch is due.
+
+## 2026-11-26 — The two Google guides, a picture to a step; a first run walked as a new user
+
+Asked: _"add images to the instruction so that its easier for the user to understand as to what
+to do. both on the full instruction pages and also on the app. the user first time sees it and
+clicks next of these screenshot images as to show them exactly what to do for app passsword and
+the google signin too. and test run the run think as a fresh setup"_.
+
+### Added
+
+- **A picture of each of Google's screens, in both guides**, with the one thing to press ringed
+  and a pointer on it. Seven: the sign-in page, the warning, the warning with _Advanced_ open,
+  the consent page, the 2-Step Verification page, the app passwords page, and the dialog with
+  the sixteen letters.
+  - **Drawn, not photographed**, in `src/features/accounts/GuidePictures.tsx`. A photograph of
+    Google's sign-in shows somebody's account, and of the page that issues an app password it
+    shows a live password. A drawing shows neither. It also follows the theme and the accent,
+    stays sharp at every display scale, and leaves out everything but what the step is about:
+    Google's own words for the heading and for the control, and grey bars for the rest.
+  - The user asked for screenshots. This is the deviation from what was asked, and it is
+    said to them, with the reason.
+  - Which picture a step shows is the core's to say (`GuidePicture`, on `GuideStep`). The
+    window only draws.
+- **Both guides are shown one screen at a time**, a sentence and its picture, and Continue turns
+  the page. It reads **Next** until the last screen; on the last it is **Continue to Google**, or
+  **Continue** above the app password box. Back turns the page the other way.
+  - They were lists: four lines of "click this, then that", read before the browser opened and
+    remembered, or not, once it had. Three more presses is the difference between having been
+    told and having seen.
+  - **I Already Have One**, on the app password guide, goes straight to the box. Three screens
+    of how to make one are three too many for somebody holding one, which includes every Store
+    reviewer.
+  - **A guide read to its end opens at its end the next time.** Somebody correcting a refused
+    password gets the box and not the first picture; somebody trying the browser a second time
+    is one press from it.
+  - The app password box takes the focus when its screen appears. The letters are on the
+    clipboard by then.
+- **The same pictures on the site**, beside the same steps:
+  <https://halcyon.unikie1.com/gmail.html>, nine in all with two of Halcyon's own steps, in light
+  and dark. Site commit `27e9a07`, live, every picture checked on the live page in both schemes.
+- **`tools/guide-pictures.cjs`**, which makes the site's files from the app's drawings, so that
+  the two cannot drift.
+- **Tests.** The pictures: 15, that each spells out the heading and the control its step is
+  about, marks exactly one thing, and shows no address. Reducer: 54, from 46, with the page
+  turning in a block of its own. The two sheet files: 12 and 10. Core: one more, that every step
+  done at Google has a picture and the one done here has none. Browser suite: the four Google
+  tests rewritten to turn the pages.
+
+### Changed
+
+- **The wording of the browser steps follows the recording** (see Incidents):
+  - the first step is about the address, `accounts.google.com`, and says Google may ask for an
+    account or a password, or neither;
+  - the warning's button is named as Google prints it, **BACK TO SAFETY**;
+  - Continue is _"at the foot of the page"_, where on a short window it is out of sight.
+- **This morning's layout of both steps is gone**: the quoted heading in its own box, the
+  numbered lists, and the note under the password box. The heading is quoted in the sentence
+  that explains it, and drawn in the picture.
+- **What it means when Google has no app passwords page** moved from under the box to the
+  screen about that page. Somebody without the page never reaches the box.
+- **The assistant may be taller before it scrolls** (`--assistant-max-height`, 220 to 180 off
+  the window's height), so that a guide fits unscrolled in a window maximised on a 1366 by 768
+  screen. Both guide steps are as tall as their tallest screen from the start, so that turning
+  the page does not move the button that turns it.
+- `store/README.md`: the 1.0.3 release notes now mention the pictures (514 characters), and the
+  reviewers' steps go by way of **I Already Have One** (1,800 characters). Still to be saved in
+  Partner Center with the package, not before.
+- **1.0.3 rebuilt**: `Halcyon_1.0.3.0_x64.msix`, 10,505,384 bytes. Still not submitted.
+
+### Verified
+
+- **The gate, whole**: format, lint, stylelint, types; 470 unit tests in 55 files; 185 browser
+  tests; `cargo fmt`, clippy, 1,141 Rust tests in the library.
+- **In a browser**, every screen of both guides in light and dark: all eight are the same
+  height at 1100 by 860, and at 680 by 480 they scroll under a footer that stays put.
+- **A first run of the 1.0.3 Store build, as a new user**: a scratch store with no accounts and
+  no settings, driven over CDP from the welcome screen.
+  - The welcome, the five providers, Google, the address.
+  - The four screens of the warning, each with its picture and its sentence, **Next** three
+    times, then **Continue to Google**.
+  - The browser opened and the assistant waited, with the line about an error page. **Cancel**
+    landed on the first screen of the app password guide with the reason above it, and no red
+    error.
+  - The four screens of the app password guide. On the last the box had the focus.
+  - **An answer from Google's own servers.** The made-up letters from the app's own picture
+    were typed. Halcyon reached `imap.gmail.com:993` and `smtp.gmail.com:587`, both with a valid
+    certificate, and both refused the sign-in, which is the right answer. The report read
+    _Could Not Connect_ with the line written for exactly this: _"Google did not accept that
+    password. It takes an app password here, not your Google password…"_.
+  - **Try Again** came back to the box with the nineteen characters still in it. **Sign In with
+    Google Instead** opened the warning on its last screen. Back went to the address, still
+    filled in, and iCloud on the way out asked for its password on the address step, as before.
+  - The log holds one warning, the cancelled sign-in. No credential was written.
+- **Not verified: an account actually added from this build.** That needs a real app password,
+  and typing one is the user's to do, not something done on their behalf here. Yesterday's
+  run, in 1.0.2, added one through the same core path, which has not changed since.
+- **Not seen: three of the seven pages.** Google asks for the password again before showing
+  its 2-Step Verification and app passwords pages, so those three pictures are drawn from its
+  help pages. The user is asked to look at them against the real thing.
+
+### Incidents
+
+- **The first drawings of Google's sign-in were from memory, and wrong.** They put the warning in
+  a card, its sign beside the heading, and "Back to safety" in sentence case on a rounded
+  button. The recording made for Google's review on 2026-11-16 shows a bare page, a red sign
+  above the heading, and **BACK TO SAFETY** on a square one; the consent page is two columns
+  with the buttons at the foot. Redrawn from frames of it, and the step text with them. A
+  picture that is there so that a screen is recognised has to be drawn from the screen.
+- **That recording never shows an account chooser.** The browser was signed in and went
+  straight to the warning. So the first picture marks the address, which is always there, and
+  not an account, which is not.
+- **Getting frames out of the recording took three tries.** Headless Edge loaded the file and
+  never played it; drawing a 3,328-wide frame to a canvas crashed the page. What worked was a
+  real Edge window placed off the screen, the video played at twelve times speed, and the
+  `<video>` element photographed at each mark.
+- **One deliberately refused sign-in on the test account**, from the made-up letters. Google
+  may list it. It was the only way to see the path as far as Google without a real password.
+- **The test run started a browser again**, in a profile of its own in the scratch folder, as
+  this morning's did. It had gone by the time it was looked for. The user's own Chrome, open on
+  the site page, was left alone.
+- **A first full-page picture of the site page showed two blank pictures.** They are loaded
+  lazily and had not been scrolled to. Checked properly by scrolling the page and asking each
+  picture whether it had loaded: nine of nine, locally and live.
+
+### Notes
+
+- **Three of the pictures want a look from someone who can open the pages**: 2-Step
+  Verification, App passwords, and the generated password. If Google's page says something
+  else, the fix is a few lines in `GuidePictures.tsx` and one run of `tools/guide-pictures.cjs`.
+- The site page describes 1.0.3 and says so. The Store still serves 1.0.2, which has none of
+  this.
+- 1.0.3 is ready to submit when the user says. The package is dragged in by hand, and the
+  reviewers' steps are saved in the same sitting.

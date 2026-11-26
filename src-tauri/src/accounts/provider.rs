@@ -296,11 +296,10 @@ pub fn is_google_host(host: &str) -> bool {
 pub struct AppPasswordRoute {
     /// What an app password is, in a sentence or two. Shown above the steps.
     pub note: String,
-    /// What the user does at the provider, in order. One note under a password box was not
-    /// enough: it named a page and a setting and left the order to be worked out.
+    /// What the user does at the provider, in order, one step to a screen. One note under a
+    /// password box was not enough: it named a page and a setting and left the order to be
+    /// worked out. The last step is done in the assistant, and is where the box goes.
     pub steps: Vec<GuideStep>,
-    /// What is likely when the provider will not make one for this account.
-    pub unavailable: String,
     /// What to say when the browser sign-in did not finish and this is the way on.
     pub after_failed_sign_in: String,
     /// Whether the assistant offers this before the browser sign-in. See `GOOGLE_OFFERS_FIRST`.
@@ -311,13 +310,45 @@ pub struct AppPasswordRoute {
     pub smtp: ServerSettings,
 }
 
-/// One step of a guide: what to do, and the page it is done on when it is not done here.
+/// One step of a guide: what to do, what the screen it is done on looks like, and the page it
+/// is done on when it is not done here.
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
 #[ts(export)]
 #[serde(rename_all = "camelCase")]
 pub struct GuideStep {
     pub text: String,
+    /// The provider's screen for this step, with the thing to press marked. The window draws
+    /// it; this only says which.
+    pub picture: Option<GuidePicture>,
     pub link: Option<GuideLink>,
+    /// What to know if this step cannot be done as written. Shown smaller, under the step.
+    pub aside: Option<String>,
+}
+
+/// The pictures a guide can show: one of the provider's screens each, drawn by the window with
+/// the control to press marked.
+///
+/// Drawn, not photographed. A photograph of Google's page shows somebody's account, and of the
+/// page that issues an app password it shows a live password. A drawing shows neither, follows
+/// the theme, and marks the one thing to press.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+#[serde(rename_all = "camelCase")]
+pub enum GuidePicture {
+    /// "Choose an account", on the way to the sign-in.
+    GoogleAccount,
+    /// "Google hasn't verified this app", with Advanced marked.
+    GoogleWarning,
+    /// The same page once Advanced is open, with "Go to Halcyon (unsafe)" marked.
+    GoogleAdvanced,
+    /// "Halcyon wants access to your Google Account", with Continue marked.
+    GoogleConsent,
+    /// The 2-Step Verification page, with the button that turns it on marked.
+    GoogleTwoStep,
+    /// The app passwords page, with a name typed and Create marked.
+    GoogleAppPasswordCreate,
+    /// The 16 letters Google shows once.
+    GoogleAppPasswordShown,
 }
 
 /// A button beside a step. It names a page; the address stays in `Provider::page_url`.
@@ -360,8 +391,8 @@ pub struct SignInWarning {
     pub heading: String,
     /// Why the screen appears, and that it is expected.
     pub explanation: String,
-    /// What to press, in order, in the provider's own words.
-    pub steps: Vec<String>,
+    /// What to press, in order, in the provider's own words, one step to a screen.
+    pub steps: Vec<GuideStep>,
 }
 
 /// What the UI needs to describe a provider, including the guidance docs/05 says is the
@@ -452,84 +483,128 @@ pub fn describe_offering(
         Provider::Other => ("Other Mail Account", None),
     };
 
-    let app_password = provider.app_password_url().and_then(|_| {
-        let (imap, smtp) = provider.servers()?;
-        let step = |text: &str, link: Option<(ProviderPage, &str)>| GuideStep {
-            text: text.to_string(),
-            link: link.map(|(page, label)| GuideLink {
-                page,
-                label: label.to_string(),
-            }),
-        };
+    let app_password =
+        provider.app_password_url().and_then(|_| {
+            let (imap, smtp) = provider.servers()?;
+            let link = |page: ProviderPage, label: &str| {
+                Some(GuideLink {
+                    page,
+                    label: label.to_string(),
+                })
+            };
 
-        // Google is the only provider with a route, so all of this may name it.
-        Some(AppPasswordRoute {
-            // Which password this is not comes first: the commonest mistake is to type the
-            // Google password, and Google's refusal of it says nothing about why.
-            note: "An app password is a 16-letter password that Google makes for one app. It \
+            // Google is the only provider with a route, so all of this may name it.
+            Some(AppPasswordRoute {
+                // Which password this is not comes first: the commonest mistake is to type the
+                // Google password, and Google's refusal of it says nothing about why.
+                note: "An app password is a 16-letter password that Google makes for one app. It \
                    is not your Google password, and you can delete it at any time."
-                .to_string(),
-            steps: vec![
+                    .to_string(),
+                steps: vec![
                 // First, because without it Google's app passwords page is simply not there,
                 // and the page that is there says nothing about why.
-                step(
-                    "Turn on 2-Step Verification for your Google account, if it is not on \
-                     already. Google only makes app passwords for accounts that have it.",
-                    Some((
-                        ProviderPage::TwoStepVerification,
-                        "Open 2-Step Verification",
-                    )),
-                ),
-                step(
-                    "Create an app password and name it Halcyon. Google shows 16 letters.",
-                    Some((ProviderPage::AppPassword, "Open App Passwords")),
-                ),
-                // Google prints them in four groups; `ipc::accounts::password_secret` takes
-                // them either way.
-                step(
-                    "Paste the 16 letters below. The spaces do not matter.",
-                    None,
-                ),
+                GuideStep {
+                    text: "Turn on 2-Step Verification for your Google account, if it is not on \
+                           already. Google only makes app passwords for accounts that have it."
+                        .to_string(),
+                    picture: Some(GuidePicture::GoogleTwoStep),
+                    link: link(ProviderPage::TwoStepVerification, "Open 2-Step Verification"),
+                    aside: None,
+                },
+                GuideStep {
+                    text: "Open Google's app passwords page. Type Halcyon as the name and press \
+                           Create."
+                        .to_string(),
+                    picture: Some(GuidePicture::GoogleAppPasswordCreate),
+                    link: link(ProviderPage::AppPassword, "Open App Passwords"),
+                    // Google's own list, from its "Sign in with app passwords" help page.
+                    // "Still", because the step before has dealt with the commonest reason.
+                    // Here, because this is the step somebody without the page is stuck on.
+                    aside: Some(
+                        "If Google still has no app passwords page for your account, its 2-Step \
+                         Verification uses only a security key, or the account belongs to a \
+                         workplace or school, or it has Advanced Protection."
+                            .to_string(),
+                    ),
+                },
+                GuideStep {
+                    text: "Google shows 16 letters, and shows them only once. Copy them."
+                        .to_string(),
+                    picture: Some(GuidePicture::GoogleAppPasswordShown),
+                    link: None,
+                    aside: None,
+                },
+                // The step done here. Google prints the letters in four groups;
+                // `ipc::accounts::password_secret` takes them either way.
+                GuideStep {
+                    text: "Paste the 16 letters here. The spaces do not matter.".to_string(),
+                    picture: None,
+                    link: None,
+                    aside: None,
+                },
             ],
-            // Google's own list, from its "Sign in with app passwords" help page. "Still",
-            // because the first step has already dealt with the commonest reason.
-            unavailable: "If Google still has no app passwords page for your account, its \
-                          2-Step Verification uses only a security key, or the account belongs \
-                          to a workplace or school, or it has Advanced Protection."
-                .to_string(),
-            // Said as a possibility, because that is all it is: nothing tells Halcyon why a
-            // browser sign-in did not come back.
-            after_failed_sign_in: "Google limits how many people can sign in to an app it has \
+                // Said as a possibility, because that is all it is: nothing tells Halcyon why a
+                // browser sign-in did not come back.
+                after_failed_sign_in: "Google limits how many people can sign in to an app it has \
                                    not verified, and may show an error where the sign-in should \
                                    be. An app password has no such limit."
-                .to_string(),
-            offered_first: first == SignInRoute::AppPassword,
-            imap,
-            smtp,
-        })
-    });
+                    .to_string(),
+                offered_first: first == SignInRoute::AppPassword,
+                imap,
+                smtp,
+            })
+        });
 
     // Only for the application this build carries. Someone who registered their own sees
     // whatever Google shows for that one, which for an application still in testing is a
     // different screen with different buttons, and directions for the wrong screen are worse
     // than none.
     let sign_in_warning = (provider == Provider::Google && client == Some(ClientSource::Builtin))
-        .then(|| SignInWarning {
-            heading: "Google hasn't verified this app".to_string(),
-            explanation: "This is expected. Google verifies an app that reads Gmail only after a \
-                      security audit that is paid for every year, and Halcyon is free and has \
-                      not bought one. Your mail still goes only between Google and this PC."
-                .to_string(),
-            // The words on Google's screens, checked against the recording made for Google's
-            // own review on 2026-11-16.
-            steps: vec![
-            "Choose your Google account.".to_string(),
-            "Click Advanced.".to_string(),
-            "Click \"Go to Halcyon (unsafe)\". Google adds \"unsafe\" for every app it has not \
-             verified."
-                .to_string(),
-            "Click Continue, which lets Halcyon read and send your mail.".to_string(),
-        ],
+        .then(|| {
+            let step = |text: &str, picture: GuidePicture| GuideStep {
+                text: text.to_string(),
+                picture: Some(picture),
+                link: None,
+                aside: None,
+            };
+
+            SignInWarning {
+                heading: "Google hasn't verified this app".to_string(),
+                // Follows the heading, which the window quotes first.
+                explanation: "That is expected: Google verifies an app that reads Gmail only \
+                              after a security audit that is paid for every year, and Halcyon \
+                              is free and has not bought one. Your mail still goes only between \
+                              Google and this PC."
+                    .to_string(),
+                // The words on Google's screens, checked against the recording made for
+                // Google's own review on 2026-11-16.
+                steps: vec![
+                    // The address first. What is on the page varies: a list of accounts,
+                    // a password box, or for somebody already signed in nothing at all.
+                    step(
+                        "Your browser opens on Google's sign-in page, at accounts.google.com. \
+                         Choose your account or sign in, if Google asks.",
+                        GuidePicture::GoogleAccount,
+                    ),
+                    // The button that is easy to press is the one that goes back. The way on
+                    // is the plain link beside it, so the step names both.
+                    step(
+                        "Google shows this warning for every app it has not verified. Click \
+                         Advanced, not \"BACK TO SAFETY\".",
+                        GuidePicture::GoogleWarning,
+                    ),
+                    step(
+                        "Click \"Go to Halcyon (unsafe)\". Google adds \"unsafe\" for every app \
+                         it has not verified.",
+                        GuidePicture::GoogleAdvanced,
+                    ),
+                    step(
+                        "Google asks whether Halcyon may read and send your mail. Click \
+                         Continue, at the foot of the page.",
+                        GuidePicture::GoogleConsent,
+                    ),
+                ],
+            }
         });
 
     ProviderInfo {
@@ -745,21 +820,20 @@ mod tests {
                 Some(ProviderPage::TwoStepVerification),
                 Some(ProviderPage::AppPassword),
                 None,
+                None,
             ],
-            "2-Step Verification, then the app password, then the paste"
+            "2-Step Verification, the app password, the letters, the paste"
         );
 
         assert!(route.steps[0].text.contains("2-Step Verification"));
         assert!(route.steps[1].text.contains("Halcyon"));
         assert!(route.steps[2].text.contains("16 letters"));
 
-        // Google's own three reasons the page can be missing.
+        // Google's own three reasons the page can be missing, on the step that opens the
+        // page: somebody without it never reaches a later one.
+        let aside = route.steps[1].aside.as_deref().unwrap_or_default();
         for reason in ["security key", "workplace or school", "Advanced Protection"] {
-            assert!(
-                route.unavailable.contains(reason),
-                "{reason}: {}",
-                route.unavailable
-            );
+            assert!(aside.contains(reason), "{reason}: {aside}");
         }
 
         // Why a browser sign-in may not have come back is not known, and must not be stated.
@@ -768,6 +842,52 @@ mod tests {
             "{}",
             route.after_failed_sign_in
         );
+    }
+
+    #[test]
+    fn every_step_done_at_google_has_a_picture_and_the_one_done_here_has_none() {
+        // The pictures are the instruction for someone who has never seen these screens. A
+        // step at Google without one is a step described in words only, which is what there
+        // was before. The last step of the app password guide is done in the assistant, where
+        // the box itself is the picture.
+        let info = describe(Provider::Google, BUILT_IN);
+        let route = info.app_password.expect("Google takes an app password");
+        let warning = info.sign_in_warning.expect("the build's own application");
+
+        let pictured = |steps: &[GuideStep]| -> Vec<Option<GuidePicture>> {
+            steps.iter().map(|step| step.picture).collect()
+        };
+
+        assert_eq!(
+            pictured(&warning.steps),
+            [
+                Some(GuidePicture::GoogleAccount),
+                Some(GuidePicture::GoogleWarning),
+                Some(GuidePicture::GoogleAdvanced),
+                Some(GuidePicture::GoogleConsent),
+            ],
+            "the four screens of the browser sign-in, in the order they appear"
+        );
+        assert_eq!(
+            pictured(&route.steps),
+            [
+                Some(GuidePicture::GoogleTwoStep),
+                Some(GuidePicture::GoogleAppPasswordCreate),
+                Some(GuidePicture::GoogleAppPasswordShown),
+                None,
+            ],
+        );
+
+        // No picture is used twice: a repeated one would be a step that looks like another.
+        let mut all: Vec<GuidePicture> = warning
+            .steps
+            .iter()
+            .chain(route.steps.iter())
+            .filter_map(|step| step.picture)
+            .collect();
+        let before = all.len();
+        all.dedup();
+        assert_eq!(all.len(), before);
     }
 
     #[test]
@@ -842,12 +962,12 @@ mod tests {
         let advanced = warning
             .steps
             .iter()
-            .position(|step| step.contains("Advanced"))
+            .position(|step| step.text.contains("Advanced"))
             .expect("Advanced");
         let go_to = warning
             .steps
             .iter()
-            .position(|step| step.contains("Go to Halcyon (unsafe)"))
+            .position(|step| step.text.contains("Go to Halcyon (unsafe)"))
             .expect("the link past the warning");
         assert!(advanced < go_to);
 

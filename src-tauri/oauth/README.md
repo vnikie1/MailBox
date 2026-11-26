@@ -179,12 +179,18 @@ page of the Google Auth Platform, under _OAuth user cap_. It read **3 / 100** on
 
 What the app does about it, all in the account assistant:
 
-- **The warning is said first.** A step called _Before You Sign In to Google_ comes before the
-  browser opens. It quotes Google's heading, says why it appears, and lists what to press:
-  **Advanced**, then **Go to Halcyon (unsafe)**, then **Continue**. Only for the application the
-  build carries: someone's own shows whatever Google shows for theirs.
-- **An app password is the other way in**, with a step of its own that says how to make one, in
-  order. It uses no sign-in application, so it meets no warning and counts against no cap.
+- **The warning is shown first.** A step called _Before You Sign In to Google_ comes before the
+  browser opens. It quotes Google's heading, says why it appears, and then goes through Google's
+  screens one at a time, a picture of each with the thing to press marked: the address,
+  **Advanced**, **Go to Halcyon (unsafe)**, **Continue**. Only for the application the build
+  carries: someone's own shows whatever Google shows for theirs.
+- **An app password is the other way in**, with a step of its own that shows how to make one the
+  same way, a screen and a picture at a time, ending on the box. It uses no sign-in application,
+  so it meets no warning and counts against no cap.
+- **The pictures are drawn**, in `src/features/accounts/GuidePictures.tsx`, not photographed: a
+  photograph of Google's page shows somebody's account, or a live password. The site's
+  `gmail.html` shows the same ones, exported by `node tools/guide-pictures.cjs <site>/img` with
+  the browser build serving. Redraw one, run that, and commit both.
 - **A browser sign-in that does not finish lands on the app password.** Cancelled, timed out,
   turned down, or no browser: none of them can be told from Google's limit, since Google shows
   its error to the person and nothing to the application. So reaching the cap strands nobody,
@@ -200,7 +206,8 @@ the browser sign-in:
    changes: both positions are tested, in the core, the window and the browser suite
    (`?app-password-first=1`).
 2. Rewrite the steps on the site's `gmail.html`, which describe the browser sign-in as the first
-   thing offered, and the steps in the Store's notes for certification (`store/README.md`).
+   thing offered, and the steps in the Store's notes for certification (`store/README.md`). The
+   pictures do not change.
 3. Bump the version, build with `tools/make-msix.ps1`, and submit.
 
 The browser sign-in stays, second, because it is the only way in for an account that cannot make
