@@ -10792,7 +10792,7 @@ their test Gmail account.
     `myaccount.google.com/apppasswords`. Neither can be checked from here: the credential's
     value is not readable, and was not read.
 
-## 2026-11-26 — TAC Security answers the CASA enquiry
+## 2026-11-26 — TAC Security answers the CASA enquiry; the assessment is declined
 
 ### Notes
 
@@ -10818,5 +10818,25 @@ their test Gmail account.
     or hands it over.
   - What TAC wants is a yes or a no on going ahead. It sets no date; Google's is 17 February 2027.
 - **Nothing was bought and nothing was sent in reply.** Paying for the assessment or staying
-  unverified, with the 100-user cap and the app-password route that 1.0.2 adds, is the user's
-  decision and is still open.
+  unverified, with the 100-user cap and the app-password route that 1.0.2 adds, was the user's
+  decision.
+- **The user decided against the assessment the same day**: _"no, we dont want to go that
+  route"_. This closes the question left open on 21 and 24 November. Halcyon stays published and
+  unverified for good, so Google's warning screen and the 100-user lifetime cap are now permanent
+  facts to design for, not a stage to get through. No reply was sent to TAC or to Google.
+- **3 of the 100 are used**, read on the Google Auth Platform's Audience page on 2026-11-26. It
+  was 3 on 16 November too. Only the publisher can see this number: the app has no server and
+  nothing tells it the count.
+- **What happens at 100, as far as Google's pages say**: the cap is _"exhausted"_ and Google
+  sign-in is _"disabled for your users"_. Nothing read says whether the app is told, or only the
+  person in the browser. So the app must not depend on being told.
+- **Asked how sign-in should be presented from here**, the recommendation given was:
+  - keep Google's browser sign-in first while the count is low, since it needs no 2-Step
+    Verification and is the shorter road for most people;
+  - explain Google's _"hasn't verified this app"_ screen before the browser opens, with the
+    exact links to press, so nobody meets it cold;
+  - make the app password a guided second choice on the same step, and the place a failed or
+    abandoned browser sign-in lands;
+  - a build setting that makes the app password the default, flipped by a Store update when
+    the count nears the cap, because the app cannot count for itself.
+- Nothing is built yet. The choice of default is the user's.
