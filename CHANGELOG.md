@@ -10816,8 +10816,7 @@ their test Gmail account.
     that use Google OAuth" and that controls which do not apply are handled in scoping. It does
     not say whether onboarding comes before payment, or whether TAC sends the letter to Google
     or hands it over.
-  - What TAC wants is a yes or a no on going ahead. It sets no date; Google's is 17 February
-    2027.
+  - What TAC wants is a yes or a no on going ahead. It sets no date; Google's is 17 February 2027.
 - **Nothing was bought and nothing was sent in reply.** Paying for the assessment or staying
   unverified, with the 100-user cap and the app-password route that 1.0.2 adds, is the user's
   decision and is still open.
