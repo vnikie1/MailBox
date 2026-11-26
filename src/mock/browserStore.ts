@@ -966,6 +966,7 @@ import type { DiagnosticReport } from '@/lib/generated/DiagnosticReport'
 import type { DiscoveryResult } from '@/lib/generated/DiscoveryResult'
 import type { OAuthClientStatus } from '@/lib/generated/OAuthClientStatus'
 import type { ProviderInfo } from '@/lib/generated/ProviderInfo'
+import type { ProviderPage } from '@/lib/generated/ProviderPage'
 import type { Security } from '@/lib/generated/Security'
 
 /**
@@ -1054,14 +1055,27 @@ const FALLBACK_SERVERS = {
   smtpTls: 'startTls' as Security,
 }
 
-const PROVIDER_SETUP: Record<string, string> = {
-  icloud: 'https://appleid.apple.com/account/manage',
-  yahoo: 'https://login.yahoo.com/account/security',
+/** Mirrors `Provider::page_url`: every address the assistant can open, by provider and page. */
+const PROVIDER_PAGES: Record<string, Partial<Record<ProviderPage, string>>> = {
+  google: {
+    appPassword: 'https://myaccount.google.com/apppasswords',
+    twoStepVerification: 'https://myaccount.google.com/signinoptions/twosv',
+    help: 'https://halcyon.unikie1.com/gmail.html',
+  },
+  icloud: { setup: 'https://appleid.apple.com/account/manage' },
+  yahoo: { setup: 'https://login.yahoo.com/account/security' },
 }
 
-/** Mirrors `Provider::app_password_url`. */
-const PROVIDER_APP_PASSWORD: Record<string, string> = {
-  google: 'https://myaccount.google.com/apppasswords',
+/**
+ * Whether this page is standing in for a build with the switch thrown: Google's app password
+ * offered before its browser sign-in. `GOOGLE_OFFERS_FIRST` in the core.
+ *
+ * `?app-password-first=1`, the same device as `?builtin-clients=`. The switch is one value in
+ * any one build, and the other position ships sooner or later; without this no browser test
+ * could walk it before users do.
+ */
+function appPasswordFirst(): boolean {
+  return new URLSearchParams(window.location.search).has('app-password-first')
 }
 
 /** Mirrors `accounts::provider::describe`, which is a table rather than behaviour. */
@@ -1077,10 +1091,43 @@ export function providersList(): ProviderInfo[] {
       needsOauthClient: !oauthClients.has('google') && !builtinClient('google'),
       requiresClientSecret: true,
       appPassword: {
-        note: 'Google takes an app password here, not your Google password. Create one for Halcyon at myaccount.google.com/apppasswords and paste its 16 letters. Your Google account must have 2-Step Verification turned on.',
+        note: 'An app password is a 16-letter password that Google makes for one app. It is not your Google password, and you can delete it at any time.',
+        steps: [
+          {
+            text: 'Turn on 2-Step Verification for your Google account, if it is not on already. Google only makes app passwords for accounts that have it.',
+            link: { page: 'twoStepVerification', label: 'Open 2-Step Verification' },
+          },
+          {
+            text: 'Create an app password and name it Halcyon. Google shows 16 letters.',
+            link: { page: 'appPassword', label: 'Open App Passwords' },
+          },
+          { text: 'Paste the 16 letters below. The spaces do not matter.', link: null },
+        ],
+        unavailable:
+          'If Google still has no app passwords page for your account, its 2-Step Verification uses only a security key, or the account belongs to a workplace or school, or it has Advanced Protection.',
+        afterFailedSignIn:
+          'Google limits how many people can sign in to an app it has not verified, and may show an error where the sign-in should be. An app password has no such limit.',
+        offeredFirst: appPasswordFirst(),
         imap: { host: 'imap.gmail.com', port: 993, security: 'tls' },
         smtp: { host: 'smtp.gmail.com', port: 587, security: 'startTls' },
       },
+      // Only for the application the build carries: someone's own shows whatever Google shows
+      // for that one. A client typed into Settings wins over the built-in, as in the core.
+      signInWarning:
+        builtinClient('google') && !oauthClients.has('google')
+          ? {
+              heading: "Google hasn't verified this app",
+              explanation:
+                'This is expected. Google verifies an app that reads Gmail only after a security audit that is paid for every year, and Halcyon is free and has not bought one. Your mail still goes only between Google and this PC.',
+              steps: [
+                'Choose your Google account.',
+                'Click Advanced.',
+                'Click "Go to Halcyon (unsafe)". Google adds "unsafe" for every app it has not verified.',
+                'Click Continue, which lets Halcyon read and send your mail.',
+              ],
+            }
+          : null,
+      helpUrl: PROVIDER_PAGES.google?.help ?? null,
     },
     {
       id: 'microsoft',
@@ -1093,6 +1140,8 @@ export function providersList(): ProviderInfo[] {
       needsOauthClient: !oauthClients.has('microsoft') && !builtinClient('microsoft'),
       requiresClientSecret: false,
       appPassword: null,
+      signInWarning: null,
+      helpUrl: null,
     },
     {
       id: 'icloud',
@@ -1101,10 +1150,12 @@ export function providersList(): ProviderInfo[] {
       needsManualSetup: false,
       setupNote:
         'iCloud needs an app-specific password, not your Apple ID password. Sign in at appleid.apple.com, go to Sign-In and Security, choose App-Specific Passwords, and create one for Halcyon. Your Apple ID must have two-factor authentication turned on.',
-      setupUrl: PROVIDER_SETUP.icloud ?? null,
+      setupUrl: PROVIDER_PAGES.icloud?.setup ?? null,
       needsOauthClient: false,
       requiresClientSecret: false,
       appPassword: null,
+      signInWarning: null,
+      helpUrl: null,
     },
     {
       id: 'yahoo',
@@ -1113,10 +1164,12 @@ export function providersList(): ProviderInfo[] {
       needsManualSetup: false,
       setupNote:
         'Yahoo needs an app password. Generate one under Account Security in your Yahoo account settings.',
-      setupUrl: PROVIDER_SETUP.yahoo ?? null,
+      setupUrl: PROVIDER_PAGES.yahoo?.setup ?? null,
       needsOauthClient: false,
       requiresClientSecret: false,
       appPassword: null,
+      signInWarning: null,
+      helpUrl: null,
     },
     {
       id: 'other',
@@ -1128,6 +1181,8 @@ export function providersList(): ProviderInfo[] {
       needsOauthClient: false,
       requiresClientSecret: false,
       appPassword: null,
+      signInWarning: null,
+      helpUrl: null,
     },
   ]
 }
@@ -1370,6 +1425,6 @@ export function oauthClientSet(provider: string, clientId: string): void {
   else oauthClients.set(provider, clientId.trim())
 }
 
-export function providerSetupUrl(provider: string, appPassword = false): string | null {
-  return (appPassword ? PROVIDER_APP_PASSWORD : PROVIDER_SETUP)[provider] ?? null
+export function providerSetupUrl(provider: string, page: ProviderPage = 'setup'): string | null {
+  return PROVIDER_PAGES[provider]?.[page] ?? null
 }

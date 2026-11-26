@@ -70,9 +70,9 @@ three months without a submission. Submit before **25 November 2026**, or re-res
 
 | | |
 | --- | --- |
-| File | `src-tauri/target/msix/Halcyon_1.0.2.0_x64.msix` (10,498,915 bytes, built 2026-11-25 and submitted for certification the same day as submission 4; 1.0.1.0 and 1.0.0.0 before it) — **unsigned**, which is what the Store wants: Microsoft signs it on ingestion |
+| File | `src-tauri/target/msix/Halcyon_1.0.3.0_x64.msix` (10,502,632 bytes, built 2026-11-26, **not yet submitted**). Before it: 1.0.2.0 (10,498,915 bytes, submission 4 on 2026-11-25, live in the Store by 2026-11-26), 1.0.1.0 and 1.0.0.0. All **unsigned**, which is what the Store wants: Microsoft signs it on ingestion |
 | Built by | `powershell -ExecutionPolicy Bypass -File tools/make-msix.ps1` (updater compiled out, checked in the binary) |
-| Identity | `Unikie1.HalcyonMail` · `CN=AFB09E9D-38C1-4779-9510-AF7E1F2C78F4` · `Unikie1` · `1.0.2.0` · x64 |
+| Identity | `Unikie1.HalcyonMail` · `CN=AFB09E9D-38C1-4779-9510-AF7E1F2C78F4` · `Unikie1` · `1.0.3.0` · x64 |
 | Minimum OS | Windows 11 (10.0.22000.0) |
 
 Every later submission needs a higher version: bump `version` in `src-tauri/tauri.conf.json` and
@@ -186,7 +186,17 @@ Passwords and sign-in tokens are kept in Windows Credential Manager, never in a 
 ### What's new in this version
 
 Blank for 1.0.0.0, as the form says for a product's first submission. From 1.0.1 on, it is the
-release notes. For 1.0.2.0 (2026-11-25), Gmail by app password:
+release notes. For 1.0.3.0 (built 2026-11-26, not yet submitted), the Google sign-in explained:
+
+```text
+Version 1.0.3 makes adding a Gmail account easier to get right.
+
+• Before your browser opens, Halcyon says what Google is about to show (its "Google hasn't verified this app" warning), why it appears, and what to press.
+• The app password route now has step-by-step instructions, with a button for each of Google's pages.
+• If the Google sign-in does not finish, Halcyon takes you to the app password steps instead of leaving you where you started.
+```
+
+For 1.0.2.0 (2026-11-25), Gmail by app password:
 
 ```text
 Version 1.0.2 adds a second way to add a Gmail account.
@@ -354,6 +364,35 @@ Please use the app password rather than Google's browser sign-in. The test accou
 
 Halcyon has no server and collects no data. Everything it stores is on the PC, under %LOCALAPPDATA%\com.uniki.halcyon, and passwords go to Windows Credential Manager. No purchase, sign-up or account other than the test mailbox is needed.
 ```
+
+**For 1.0.3 the steps change.** In 1.0.3 the app password is chosen one step later, on a page that
+1.0.2 does not have, so each text is wrong for the other version. The Description is one field
+for the whole product, not one per submission, and reviewers read it against whichever package
+they have. So save the text below in the same sitting as the 1.0.3 package, not before. (1.0.2
+passed certification and was live by 2026-11-26, so nothing is in review on the text above.) The
+Credentials rows stay as they are.
+
+```text
+Halcyon is an email client, so testing it needs a mailbox. Please use the Gmail test account in the Credentials section of this page, created for certification. The section holds its address and an app password.
+
+To test:
+1. Start Halcyon. With no account yet, the welcome screen opens. Choose "Add your account".
+2. Choose Google and press Continue.
+3. Enter the test account's address and press Continue.
+4. A page called "Before You Sign In to Google" appears. Choose "Use an App Password Instead".
+5. Paste the app password from the Credentials section into "App Password" and press Continue.
+6. Halcyon checks both mail servers and shows "Account Ready". Press Add Account, then Start reading.
+7. The Inbox appears within a few seconds. Select a message to read it.
+8. Press Ctrl+N, or the pencil button, to write a message. Send one to the same address to watch it arrive.
+9. Type in the search field at the top right to search.
+
+Please use the app password rather than "Continue to Google". The test account has 2-Step Verification turned on, so Google's browser sign-in asks for a code only the account's owner can receive. If the browser sign-in is started by mistake, press Cancel in Halcyon, which goes to the app password step. An app password is a 16-letter password that Google issues for one app. It is not the account's Google password, and Halcyon keeps it in Windows Credential Manager.
+
+Halcyon has no server and collects no data. Everything it stores is on the PC, under %LOCALAPPDATA%\com.uniki.halcyon, and passwords go to Windows Credential Manager. No purchase, sign-up or account other than the test mailbox is needed.
+```
+
+If the switch is ever thrown (`GOOGLE_OFFERS_FIRST`, see `src-tauri/oauth/README.md`), step 4 goes:
+the app password step then follows the address with nothing to choose.
 
 ---
 

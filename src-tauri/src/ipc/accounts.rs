@@ -14,7 +14,7 @@ use crate::accounts::{
     autodiscover::{self, Discovered, DiscoverySource},
     credentials::{self, Kind, Secret},
     oauth,
-    provider::{self, AuthKind, Provider, ProviderInfo, Security, ServerSettings},
+    provider::{self, AuthKind, Provider, ProviderInfo, ProviderPage, Security, ServerSettings},
     store::{self, AccountDetail, NewAccount},
     verify::{self, Attempt, DiagnosticReport},
     ClientSource,
@@ -217,8 +217,13 @@ pub async fn providers_list(db: State<'_, Db>) -> Response<Vec<ProviderInfo>> {
             Ok(provider::ALL
                 .iter()
                 .map(|&p| {
-                    let configured = accounts::client_config(conn, p).ok().flatten().is_some();
-                    provider::describe(p, configured)
+                    // Which application a browser sign-in would use, as well as whether there
+                    // is one: the warning Google shows is a fact about the build's own.
+                    let client = accounts::client_config_with_source(conn, p)
+                        .ok()
+                        .flatten()
+                        .map(|(_, source)| source);
+                    provider::describe(p, client)
                 })
                 .collect::<Vec<_>>())
         })
@@ -1124,25 +1129,24 @@ pub async fn oauth_client_set(
     Ok(())
 }
 
-/// Opens a provider's own setup page — Apple's app-specific password page, Yahoo's account
-/// security page — in the system browser. With `app_password`, the page where the provider
-/// issues app passwords instead: Google's, for an account added that way.
+/// Opens one of a provider's pages in the system browser. With no `page`, its setup page:
+/// Apple's app-specific passwords, Yahoo's account security. Otherwise the page named: where
+/// Google issues app passwords, where its 2-Step Verification is turned on, or Halcyon's own
+/// instructions.
 ///
 /// The URL comes from the provider table in this crate, never from the caller: a command
 /// that opened an arbitrary URL on request would be a way for a hostile message to launch a
-/// browser at anything it liked.
+/// browser at anything it liked. The caller names a page, and a name that is not one of the
+/// four does not deserialise.
 #[tauri::command]
-pub async fn provider_open_setup(provider: String, app_password: Option<bool>) -> Response<()> {
+pub async fn provider_open_setup(provider: String, page: Option<ProviderPage>) -> Response<()> {
     let provider = resolve(&provider)?;
 
-    let url = if app_password.unwrap_or(false) {
-        provider.app_password_url().map(str::to_string)
-    } else {
-        provider::describe(provider, true).setup_url
-    }
-    .ok_or_else(|| bad_request("That provider has no setup page."))?;
+    let url = provider
+        .page_url(page.unwrap_or(ProviderPage::Setup))
+        .ok_or_else(|| bad_request("That provider has no such page."))?;
 
-    open_in_browser(&url).map_err(|error| {
+    open_in_browser(url).map_err(|error| {
         tracing::warn!(%error, "could not open the browser");
         AppError {
             code: "browser".into(),

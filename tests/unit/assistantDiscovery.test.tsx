@@ -24,6 +24,8 @@ const other: ProviderInfo = {
   needsOauthClient: false,
   requiresClientSecret: false,
   appPassword: null,
+  signInWarning: null,
+  helpUrl: null,
 }
 
 const discover = vi.fn<(email: string) => Promise<null>>(() => Promise.resolve(null))

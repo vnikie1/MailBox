@@ -180,25 +180,41 @@ test.describe('the account assistant', () => {
     await dialog.getByRole('button', { name: 'Continue' }).click()
     await dialog.getByRole('button', { name: 'Use an App Password Instead' }).click()
 
-    // Still their Google account, and told which password this is not.
+    // Still their Google account. The password is not asked for yet: it has a step of its own.
     await expect(dialog.getByRole('heading', { name: 'Add Your Google Account' })).toBeVisible()
-    await expect(dialog).toContainText('not your Google password')
-    await expect(dialog).toContainText('2-Step Verification')
-    await expect(dialog.getByRole('button', { name: 'Open in browser' })).toBeVisible()
+    await expect(dialog.getByLabel(/password/i)).toHaveCount(0)
 
     // A Gmail address is what the lookup switches to the browser sign-in. Not from here.
     await dialog.getByLabel('Email Address').fill('ada@gmail.com')
-    await dialog.getByLabel('App Password').fill('abcd efgh ijkl mnop')
     await page.waitForTimeout(700)
-    await expect(dialog.getByLabel('App Password')).toHaveValue('abcd efgh ijkl mnop')
+    await dialog.getByRole('button', { name: 'Continue' }).click()
+
+    // How to make one, in order, with a door to each of Google's two pages, and told which
+    // password this is not.
+    await expect(
+      dialog.getByRole('heading', { name: 'Sign In with an App Password' }),
+    ).toBeVisible()
+    await expect(dialog).toContainText('not your Google password')
+    const steps = dialog.getByRole('list', { name: 'How to make an app password' })
+    await expect(steps.getByRole('listitem')).toHaveCount(3)
+    await expect(steps.getByRole('listitem').first()).toContainText('2-Step Verification')
+    await expect(dialog.getByRole('button', { name: 'Open 2-Step Verification' })).toBeVisible()
+    await expect(dialog.getByRole('button', { name: 'Open App Passwords' })).toBeVisible()
+    await expect(dialog).toContainText('Advanced Protection')
 
     // Straight to the test. Google's servers are not a question to ask anyone.
+    await dialog.getByLabel('App Password', { exact: true }).fill('abcd efgh ijkl mnop')
     await dialog.getByRole('button', { name: 'Continue' }).click()
     await expect(dialog.getByRole('heading', { name: 'Could Not Connect' })).toBeVisible()
     await expect(dialog.getByText('Incoming (IMAP)')).toHaveCount(0)
 
-    // And back again to the browser sign-in, which has no password box.
+    // Back to the box, with what was typed still in it.
     await dialog.getByRole('button', { name: 'Try Again' }).click()
+    await expect(dialog.getByLabel('App Password', { exact: true })).toHaveValue(
+      'abcd efgh ijkl mnop',
+    )
+
+    // And back again to the browser sign-in, which has no password box.
     await dialog.getByRole('button', { name: 'Sign In with Google Instead' }).click()
     await expect(dialog.getByLabel(/password/i)).toHaveCount(0)
     await expect(dialog).toContainText('never sees your Google password')
@@ -216,13 +232,92 @@ test.describe('the account assistant', () => {
     await expect(dialog.getByRole('button', { name: 'Continue' })).toBeDisabled()
     await dialog.getByRole('button', { name: 'Use an App Password Instead' }).click()
 
-    await expect(dialog.getByLabel('App Password')).toBeVisible()
+    await dialog.getByLabel('Email Address').fill('ada@gmail.com')
+    await dialog.getByRole('button', { name: 'Continue' }).click()
+
+    await expect(dialog.getByLabel('App Password', { exact: true })).toBeVisible()
     await expect(dialog.getByRole('button', { name: 'Sign In with Google Instead' })).toHaveCount(0)
 
     // Microsoft has no such route: basic authentication is switched off there.
     await dialog.getByRole('button', { name: 'Back' }).click()
+    await dialog.getByRole('button', { name: 'Back' }).click()
     await page.getByRole('radio', { name: /Microsoft/ }).click()
     await expect(dialog.getByRole('button', { name: 'Use an App Password Instead' })).toHaveCount(0)
+  })
+
+  test('says what Google will show before the browser opens, in the build that ships', async ({
+    page,
+  }) => {
+    // The build that ships carries its own sign-in application, which Google has not verified
+    // and, the assessment having been declined on 2026-11-26, never will. So every browser
+    // sign-in meets "Google hasn't verified this app", with the way past it behind a link
+    // marked "unsafe". Said first, it is a step in a list. Met cold, it is a reason to leave.
+    await page.goto('/?settings=1&pane=accounts&builtin-clients=google')
+    await page.getByRole('button', { name: 'Add Account' }).click()
+    await page.getByRole('radio', { name: /Google/ }).click()
+
+    const dialog = page.getByRole('dialog').last()
+    await dialog.getByRole('button', { name: 'Continue' }).click()
+
+    // The address step leaves the choice of route to the step that explains it.
+    await expect(dialog.getByRole('button', { name: 'Use an App Password Instead' })).toHaveCount(0)
+    await dialog.getByLabel('Email Address').fill('ada@gmail.com')
+    await dialog.getByRole('button', { name: 'Continue' }).click()
+
+    await expect(
+      dialog.getByRole('heading', { name: 'Before You Sign In to Google' }),
+    ).toBeVisible()
+    await expect(dialog).toContainText("Google hasn't verified this app")
+    await expect(dialog).toContainText('This is expected')
+
+    const steps = dialog.getByRole('list', { name: 'To carry on past the warning' })
+    await expect(steps.getByRole('listitem')).toHaveCount(4)
+    await expect(steps).toContainText('Click Advanced')
+    await expect(steps).toContainText('Go to Halcyon (unsafe)')
+
+    // The one Continue that leaves the app says where it goes.
+    await expect(dialog.getByRole('button', { name: 'Continue to Google' })).toBeEnabled()
+    await expect(dialog.getByRole('button', { name: 'Full Instructions' })).toBeVisible()
+
+    // The way in with no warning at all, and the way back from it: to here, not to the browser.
+    await dialog.getByRole('button', { name: 'Use an App Password Instead' }).click()
+    await expect(
+      dialog.getByRole('heading', { name: 'Sign In with an App Password' }),
+    ).toBeVisible()
+    await dialog.getByRole('button', { name: 'Sign In with Google Instead' }).click()
+    await expect(
+      dialog.getByRole('heading', { name: 'Before You Sign In to Google' }),
+    ).toBeVisible()
+
+    // Back is the address, with what was typed.
+    await dialog.getByRole('button', { name: 'Back' }).click()
+    await expect(dialog.getByLabel('Email Address')).toHaveValue('ada@gmail.com')
+  })
+
+  test('offers Google the app password first once the switch is thrown', async ({ page }) => {
+    // `GOOGLE_OFFERS_FIRST` in the core: the position that ships when Google's count of people
+    // signed in through the browser nears its cap of a hundred. Walked here so that it is not
+    // met for the first time by the people it ships to.
+    await page.goto('/?settings=1&pane=accounts&builtin-clients=google&app-password-first=1')
+    await page.getByRole('button', { name: 'Add Account' }).click()
+    await page.getByRole('radio', { name: /Google/ }).click()
+
+    const dialog = page.getByRole('dialog').last()
+    await dialog.getByRole('button', { name: 'Continue' }).click()
+    await expect(dialog).toContainText('shows how to make an app password')
+    await dialog.getByLabel('Email Address').fill('ada@gmail.com')
+    await dialog.getByRole('button', { name: 'Continue' }).click()
+
+    await expect(
+      dialog.getByRole('heading', { name: 'Sign In with an App Password' }),
+    ).toBeVisible()
+
+    // The browser sign-in is second, not gone, and still behind its warning.
+    await dialog.getByRole('button', { name: 'Sign In with Google Instead' }).click()
+    await expect(
+      dialog.getByRole('heading', { name: 'Before You Sign In to Google' }),
+    ).toBeVisible()
+    await expect(dialog.getByRole('button', { name: 'Continue to Google' })).toBeEnabled()
   })
 
   test('asks an Other account for its servers, and a known provider for none', async ({ page }) => {

@@ -12,7 +12,21 @@
 .body {
   display: flex;
   flex-direction: column;
-  min-height: var(--assistant-min-height);
+
+  /* The smaller of the two, or the minimum would win on a short window and nothing would
+     scroll. */
+  min-height: min(var(--assistant-min-height), var(--assistant-max-height));
+
+  /* Scrolls rather than running off a short window, where the footer and its buttons would go
+     with it. Only the longest step ever needs to. */
+  max-height: var(--assistant-max-height);
+
+  /* A focus ring is drawn outside its control, and a scrolling box cuts off whatever is outside
+     it. So the box is a ring's width larger all round, and pulled back by as much, which leaves
+     everything where it was. */
+  margin: calc(-1 * var(--focus-ring-width));
+  padding: var(--focus-ring-width);
+  overflow-y: auto;
 }
 
 .step {
@@ -130,6 +144,59 @@
   flex-wrap: wrap;
   gap: var(--sp-3) var(--sp-8);
   align-items: center;
+}
+
+/* --------------------------------------------------- the two steps that are read */
+
+/* Body text of a step that explains something: full strength, where a note is secondary. */
+.prose {
+  margin: 0;
+}
+
+/**
+ * The provider's own words: the heading of a screen the user is about to meet. Set apart so
+ * that it is recognised when it arrives, and plainly a quotation, not Halcyon's own warning.
+ */
+.quoted {
+  margin: 0;
+  padding: var(--sp-3) var(--sp-5);
+  font-weight: 600;
+  background: var(--fill-hover);
+  border-inline-start: var(--assistant-quote-rule) solid var(--separator);
+  border-radius: var(--r-sm);
+  user-select: text;
+}
+
+/* A numbered list of things to do, in order. The numbers are the list's own. */
+.guide {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  margin: 0;
+  padding-inline-start: var(--assistant-guide-indent);
+}
+
+.guideStep {
+  padding-inline-start: var(--sp-2);
+}
+
+/* The button that opens the page a step happens on. Under the step's text, not beside it:
+   beside it, a two-line step and a one-line button do not line up on anything. */
+.guideLink {
+  display: flex;
+  margin-top: var(--sp-2);
+}
+
+/**
+ * Why the user is on this step when they did not choose it: the browser sign-in they started
+ * did not finish. A fact about what just happened, not an error of theirs, so it is not red.
+ */
+.callout {
+  margin: 0;
+  padding: var(--sp-4) var(--sp-5);
+  color: var(--label-1);
+  background: var(--fill-hover);
+  border-radius: var(--r-md);
 }
 
 /* ------------------------------------------------------------------ servers step */

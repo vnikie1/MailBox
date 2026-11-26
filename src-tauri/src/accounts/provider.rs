@@ -7,6 +7,38 @@
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+use super::ClientSource;
+
+/// Which of a provider's two ways in the assistant offers first, where it has two.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SignInRoute {
+    /// The provider's own sign-in page, in the system browser.
+    Browser,
+    /// An app password, typed into the assistant.
+    AppPassword,
+}
+
+/// **The switch.** Which way in a Google account is offered first.
+///
+/// Google's browser sign-in is the shorter road: no 2-Step Verification, nothing to create. But
+/// Google has not verified Halcyon's sign-in application, and will not without an assessment
+/// bought from a lab every year, which was declined on 2026-11-26. So the browser sign-in stays
+/// behind Google's warning screen and is limited to a hundred people for the life of the
+/// project, a number Google says "cannot be reset or changed". An app password is limited by
+/// neither.
+///
+/// The application cannot count its own users: it has no server, and Google tells it nothing.
+/// Only the publisher sees the number, on the Google Auth Platform's Audience page. So this is
+/// a constant, changed by hand and shipped as an update, and not something the app works out:
+///
+/// - `Browser` while the count is low. It was 3 of 100 on 2026-11-26.
+/// - `AppPassword` when it nears the cap (about 80), or at once if Google ever closes the
+///   browser sign-in. The browser sign-in is then still offered, second.
+///
+/// Either way a browser sign-in that does not finish lands on the app password, so reaching the
+/// cap between two updates strands nobody.
+pub const GOOGLE_OFFERS_FIRST: SignInRoute = SignInRoute::Browser;
+
 /// How an account proves who it is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export)]
@@ -183,9 +215,45 @@ impl Provider {
     /// password could sign in to; iCloud and Yahoo take nothing but one, and their setup notes
     /// say so.
     pub fn app_password_url(self) -> Option<&'static str> {
-        match self {
-            Provider::Google => Some("https://myaccount.google.com/apppasswords"),
+        self.page_url(ProviderPage::AppPassword)
+    }
+
+    /// The address of one of this provider's pages, where it has that page.
+    ///
+    /// Every address the assistant can open in a browser is in this one table. The window names
+    /// a page and never sends an address, so a hostile message has nothing to aim.
+    pub fn page_url(self, page: ProviderPage) -> Option<&'static str> {
+        match (self, page) {
+            (Provider::ICloud, ProviderPage::Setup) => {
+                Some("https://appleid.apple.com/account/manage")
+            }
+            (Provider::Yahoo, ProviderPage::Setup) => {
+                Some("https://login.yahoo.com/account/security")
+            }
+            (Provider::Google, ProviderPage::AppPassword) => {
+                Some("https://myaccount.google.com/apppasswords")
+            }
+            // The address Google's own Security page links "2-Step Verification" to, read there
+            // on 2026-11-26. Google asks for the password again before showing it, so it could
+            // not be opened to look; a made-up path beside it answers 404 at once and this one
+            // answers with that sign-in, which is how a real page was told from a guess.
+            (Provider::Google, ProviderPage::TwoStepVerification) => {
+                Some("https://myaccount.google.com/signinoptions/twosv")
+            }
+            // Halcyon's own page of the same instructions, for reading beside the browser. The
+            // one address here that is not the provider's.
+            (Provider::Google, ProviderPage::Help) => {
+                Some("https://halcyon.unikie1.com/gmail.html")
+            }
             _ => None,
+        }
+    }
+
+    /// Which way in the assistant offers first. Only Google has two.
+    pub fn offers_first(self) -> SignInRoute {
+        match self {
+            Provider::Google => GOOGLE_OFFERS_FIRST,
+            _ => SignInRoute::Browser,
         }
     }
 
@@ -226,12 +294,74 @@ pub fn is_google_host(host: &str) -> bool {
 #[ts(export)]
 #[serde(rename_all = "camelCase")]
 pub struct AppPasswordRoute {
-    /// What the user has to do at the provider first. Shown under the password box.
+    /// What an app password is, in a sentence or two. Shown above the steps.
     pub note: String,
+    /// What the user does at the provider, in order. One note under a password box was not
+    /// enough: it named a page and a setting and left the order to be worked out.
+    pub steps: Vec<GuideStep>,
+    /// What is likely when the provider will not make one for this account.
+    pub unavailable: String,
+    /// What to say when the browser sign-in did not finish and this is the way on.
+    pub after_failed_sign_in: String,
+    /// Whether the assistant offers this before the browser sign-in. See `GOOGLE_OFFERS_FIRST`.
+    pub offered_first: bool,
     /// The servers such an account connects to, which are the provider's own. Sent to the
     /// window so that it has no copy of them to fall out of step.
     pub imap: ServerSettings,
     pub smtp: ServerSettings,
+}
+
+/// One step of a guide: what to do, and the page it is done on when it is not done here.
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[ts(export)]
+#[serde(rename_all = "camelCase")]
+pub struct GuideStep {
+    pub text: String,
+    pub link: Option<GuideLink>,
+}
+
+/// A button beside a step. It names a page; the address stays in `Provider::page_url`.
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[ts(export)]
+#[serde(rename_all = "camelCase")]
+pub struct GuideLink {
+    pub page: ProviderPage,
+    pub label: String,
+}
+
+/// A page the assistant can open in the browser for a provider.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+#[serde(rename_all = "camelCase")]
+pub enum ProviderPage {
+    /// Where the provider's own setup step happens: Apple's app-specific passwords, Yahoo's
+    /// account security.
+    Setup,
+    /// Where the provider issues app passwords.
+    AppPassword,
+    /// Where the setting an app password depends on is turned on.
+    TwoStepVerification,
+    /// Halcyon's own instructions for this provider, on its website.
+    Help,
+}
+
+/// What the provider's sign-in page will show before it lets the user in, said before the
+/// browser opens.
+///
+/// Google puts "Google hasn't verified this app" in front of every sign-in to an application it
+/// has not verified, and the way past it is a link labelled "unsafe". Met cold, that reads as
+/// the app being dangerous, and closing the browser is the sensible response. Said first, with
+/// the reason and the exact links, it is a step in a list.
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[ts(export)]
+#[serde(rename_all = "camelCase")]
+pub struct SignInWarning {
+    /// The heading on the provider's own screen, word for word, so that it is recognised.
+    pub heading: String,
+    /// Why the screen appears, and that it is expected.
+    pub explanation: String,
+    /// What to press, in order, in the provider's own words.
+    pub steps: Vec<String>,
 }
 
 /// What the UI needs to describe a provider, including the guidance docs/05 says is the
@@ -260,17 +390,37 @@ pub struct ProviderInfo {
     pub requires_client_secret: bool,
     /// Set where the provider also takes an app password in place of its browser sign-in.
     pub app_password: Option<AppPasswordRoute>,
+    /// Set where the browser sign-in will meet a warning the user should hear about first.
+    pub sign_in_warning: Option<SignInWarning>,
+    /// Where Halcyon's own instructions for this provider are, for a button that opens them.
+    pub help_url: Option<String>,
 }
 
-pub fn describe(provider: Provider, has_oauth_client: bool) -> ProviderInfo {
-    let (display_name, setup_note, setup_url) = match provider {
+/// What the picker says about a provider. `client` is the sign-in application that a browser
+/// sign-in would use, and where it came from; `None` where there is none.
+pub fn describe(provider: Provider, client: Option<ClientSource>) -> ProviderInfo {
+    describe_offering(provider, client, provider.offers_first())
+}
+
+/// `describe`, with the route offered first passed in rather than read.
+///
+/// `GOOGLE_OFFERS_FIRST` is one value in any one build, so no test could see the other. Both
+/// positions ship sooner or later, and the second must not be met for the first time by users.
+pub fn describe_offering(
+    provider: Provider,
+    client: Option<ClientSource>,
+    first: SignInRoute,
+) -> ProviderInfo {
+    let has_oauth_client = client.is_some();
+    let setup_url = provider.page_url(ProviderPage::Setup).map(str::to_string);
+
+    let (display_name, setup_note) = match provider {
         Provider::Google => (
             "Google",
             Some(
                 "Sign in happens in your browser. Halcyon never sees your Google password."
                     .to_string(),
             ),
-            None,
         ),
         Provider::Microsoft => (
             "Microsoft",
@@ -279,7 +429,6 @@ pub fn describe(provider: Provider, has_oauth_client: bool) -> ProviderInfo {
                  administrator may have blocked IMAP for third-party apps."
                     .to_string(),
             ),
-            None,
         ),
         // docs/05 §4: this is the flow to get right, because everyone gets stuck here.
         Provider::ICloud => (
@@ -291,7 +440,6 @@ pub fn describe(provider: Provider, has_oauth_client: bool) -> ProviderInfo {
                  turned on."
                     .to_string(),
             ),
-            Some("https://appleid.apple.com/account/manage".to_string()),
         ),
         Provider::Yahoo => (
             "Yahoo",
@@ -300,26 +448,89 @@ pub fn describe(provider: Provider, has_oauth_client: bool) -> ProviderInfo {
                  account settings."
                     .to_string(),
             ),
-            Some("https://login.yahoo.com/account/security".to_string()),
         ),
-        Provider::Other => ("Other Mail Account", None, None),
+        Provider::Other => ("Other Mail Account", None),
     };
 
     let app_password = provider.app_password_url().and_then(|_| {
         let (imap, smtp) = provider.servers()?;
+        let step = |text: &str, link: Option<(ProviderPage, &str)>| GuideStep {
+            text: text.to_string(),
+            link: link.map(|(page, label)| GuideLink {
+                page,
+                label: label.to_string(),
+            }),
+        };
 
+        // Google is the only provider with a route, so all of this may name it.
         Some(AppPasswordRoute {
-            // Google is the only provider with a route, so the note may name it. The four
-            // things it has to say: this is not the Google password, where one is made, what
-            // it looks like, and the setting without which Google does not offer the page.
-            note: "Google takes an app password here, not your Google password. Create one \
-                   for Halcyon at myaccount.google.com/apppasswords and paste its 16 letters. \
-                   Your Google account must have 2-Step Verification turned on."
+            // Which password this is not comes first: the commonest mistake is to type the
+            // Google password, and Google's refusal of it says nothing about why.
+            note: "An app password is a 16-letter password that Google makes for one app. It \
+                   is not your Google password, and you can delete it at any time."
                 .to_string(),
+            steps: vec![
+                // First, because without it Google's app passwords page is simply not there,
+                // and the page that is there says nothing about why.
+                step(
+                    "Turn on 2-Step Verification for your Google account, if it is not on \
+                     already. Google only makes app passwords for accounts that have it.",
+                    Some((
+                        ProviderPage::TwoStepVerification,
+                        "Open 2-Step Verification",
+                    )),
+                ),
+                step(
+                    "Create an app password and name it Halcyon. Google shows 16 letters.",
+                    Some((ProviderPage::AppPassword, "Open App Passwords")),
+                ),
+                // Google prints them in four groups; `ipc::accounts::password_secret` takes
+                // them either way.
+                step(
+                    "Paste the 16 letters below. The spaces do not matter.",
+                    None,
+                ),
+            ],
+            // Google's own list, from its "Sign in with app passwords" help page. "Still",
+            // because the first step has already dealt with the commonest reason.
+            unavailable: "If Google still has no app passwords page for your account, its \
+                          2-Step Verification uses only a security key, or the account belongs \
+                          to a workplace or school, or it has Advanced Protection."
+                .to_string(),
+            // Said as a possibility, because that is all it is: nothing tells Halcyon why a
+            // browser sign-in did not come back.
+            after_failed_sign_in: "Google limits how many people can sign in to an app it has \
+                                   not verified, and may show an error where the sign-in should \
+                                   be. An app password has no such limit."
+                .to_string(),
+            offered_first: first == SignInRoute::AppPassword,
             imap,
             smtp,
         })
     });
+
+    // Only for the application this build carries. Someone who registered their own sees
+    // whatever Google shows for that one, which for an application still in testing is a
+    // different screen with different buttons, and directions for the wrong screen are worse
+    // than none.
+    let sign_in_warning = (provider == Provider::Google && client == Some(ClientSource::Builtin))
+        .then(|| SignInWarning {
+            heading: "Google hasn't verified this app".to_string(),
+            explanation: "This is expected. Google verifies an app that reads Gmail only after a \
+                      security audit that is paid for every year, and Halcyon is free and has \
+                      not bought one. Your mail still goes only between Google and this PC."
+                .to_string(),
+            // The words on Google's screens, checked against the recording made for Google's
+            // own review on 2026-11-16.
+            steps: vec![
+            "Choose your Google account.".to_string(),
+            "Click Advanced.".to_string(),
+            "Click \"Go to Halcyon (unsafe)\". Google adds \"unsafe\" for every app it has not \
+             verified."
+                .to_string(),
+            "Click Continue, which lets Halcyon read and send your mail.".to_string(),
+        ],
+        });
 
     ProviderInfo {
         id: provider.id().to_string(),
@@ -331,6 +542,8 @@ pub fn describe(provider: Provider, has_oauth_client: bool) -> ProviderInfo {
         needs_oauth_client: provider.auth_kind() == AuthKind::OAuth2 && !has_oauth_client,
         requires_client_secret: provider.requires_client_secret(),
         app_password,
+        sign_in_warning,
+        help_url: provider.page_url(ProviderPage::Help).map(str::to_string),
     }
 }
 
@@ -345,6 +558,10 @@ pub const ALL: &[Provider] = &[
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The sign-in application this build carries, and one the user registered themselves.
+    const BUILT_IN: Option<ClientSource> = Some(ClientSource::Builtin);
+    const OWN: Option<ClientSource> = Some(ClientSource::Custom);
 
     #[test]
     fn every_provider_round_trips_through_its_id() {
@@ -434,7 +651,7 @@ mod tests {
     fn icloud_ships_the_app_specific_password_instructions() {
         // docs/05 §4 calls this the single most common support issue for third-party
         // clients. An empty note here is a real regression.
-        let info = describe(Provider::ICloud, false);
+        let info = describe(Provider::ICloud, None);
 
         assert!(info.setup_note.is_some());
         assert!(info.setup_url.is_some());
@@ -448,16 +665,17 @@ mod tests {
     #[test]
     fn only_the_other_provider_asks_the_user_for_servers() {
         for provider in ALL {
-            let manual = describe(*provider, true).needs_manual_setup;
+            let manual = describe(*provider, BUILT_IN).needs_manual_setup;
             assert_eq!(manual, *provider == Provider::Other, "{provider:?}");
         }
     }
 
     #[test]
     fn an_oauth_provider_reports_a_missing_client() {
-        assert!(describe(Provider::Google, false).needs_oauth_client);
-        assert!(!describe(Provider::Google, true).needs_oauth_client);
-        assert!(!describe(Provider::Other, false).needs_oauth_client);
+        assert!(describe(Provider::Google, None).needs_oauth_client);
+        assert!(!describe(Provider::Google, BUILT_IN).needs_oauth_client);
+        assert!(!describe(Provider::Google, OWN).needs_oauth_client);
+        assert!(!describe(Provider::Other, None).needs_oauth_client);
     }
 
     #[test]
@@ -466,31 +684,24 @@ mod tests {
         // exchange; a Microsoft public client has none and rejects one if sent. The settings
         // field is labelled from this, because "(optional)" for Google is a lie whose cost
         // arrives an hour later as a refresh failure that reads like a bad password.
-        assert!(describe(Provider::Google, true).requires_client_secret);
-        assert!(!describe(Provider::Microsoft, true).requires_client_secret);
-        assert!(!describe(Provider::ICloud, true).requires_client_secret);
+        assert!(describe(Provider::Google, BUILT_IN).requires_client_secret);
+        assert!(!describe(Provider::Microsoft, BUILT_IN).requires_client_secret);
+        assert!(!describe(Provider::ICloud, BUILT_IN).requires_client_secret);
     }
 
     #[test]
     fn google_alone_offers_an_app_password_and_on_its_own_servers() {
         // docs/05 §2's third mitigation. The route has to carry Google's own servers: the
         // account is saved as Other, and Other takes its servers from the window.
-        let route = describe(Provider::Google, true)
+        let route = describe(Provider::Google, BUILT_IN)
             .app_password
             .expect("Google takes an app password");
 
         assert_eq!(route.imap.host, "imap.gmail.com");
         assert_eq!(route.smtp.host, "smtp.gmail.com");
-        assert!(route.note.contains("app password"), "{}", route.note);
-        assert!(route.note.contains("2-Step Verification"), "{}", route.note);
-        assert!(
-            route.note.contains("not your Google password"),
-            "it must say which password this is not: {}",
-            route.note
-        );
 
         // The route does not depend on a sign-in application, which is the point of it.
-        assert!(describe(Provider::Google, false).app_password.is_some());
+        assert!(describe(Provider::Google, None).app_password.is_some());
 
         // Microsoft has no basic authentication left to use one with, and the password
         // providers have nothing to be an alternative to.
@@ -501,10 +712,193 @@ mod tests {
             Provider::Other,
         ] {
             assert!(
-                describe(provider, true).app_password.is_none(),
+                describe(provider, BUILT_IN).app_password.is_none(),
                 "{provider:?}"
             );
             assert!(provider.app_password_url().is_none(), "{provider:?}");
+        }
+    }
+
+    #[test]
+    fn the_app_password_guide_says_which_password_and_what_to_turn_on_first() {
+        // One note under the password box said all of this in a paragraph, and the order was
+        // left to the reader. The order is the instruction: without 2-Step Verification,
+        // Google's app passwords page does not exist, and nothing there says why.
+        let route = describe(Provider::Google, BUILT_IN)
+            .app_password
+            .expect("Google takes an app password");
+
+        assert!(
+            route.note.contains("not your Google password"),
+            "it must say which password this is not: {}",
+            route.note
+        );
+
+        let pages: Vec<Option<ProviderPage>> = route
+            .steps
+            .iter()
+            .map(|step| step.link.as_ref().map(|link| link.page))
+            .collect();
+        assert_eq!(
+            pages,
+            [
+                Some(ProviderPage::TwoStepVerification),
+                Some(ProviderPage::AppPassword),
+                None,
+            ],
+            "2-Step Verification, then the app password, then the paste"
+        );
+
+        assert!(route.steps[0].text.contains("2-Step Verification"));
+        assert!(route.steps[1].text.contains("Halcyon"));
+        assert!(route.steps[2].text.contains("16 letters"));
+
+        // Google's own three reasons the page can be missing.
+        for reason in ["security key", "workplace or school", "Advanced Protection"] {
+            assert!(
+                route.unavailable.contains(reason),
+                "{reason}: {}",
+                route.unavailable
+            );
+        }
+
+        // Why a browser sign-in may not have come back is not known, and must not be stated.
+        assert!(
+            route.after_failed_sign_in.contains("may"),
+            "{}",
+            route.after_failed_sign_in
+        );
+    }
+
+    #[test]
+    fn every_page_the_assistant_can_be_asked_for_is_a_known_https_address() {
+        // The window names a page and the core supplies the address. A step that links to a
+        // page with no address would be a button that does nothing.
+        const HOSTS: &[&str] = &[
+            "myaccount.google.com",
+            "appleid.apple.com",
+            "login.yahoo.com",
+            "halcyon.unikie1.com",
+        ];
+
+        for provider in ALL {
+            for client in [None, BUILT_IN, OWN] {
+                let info = describe(*provider, client);
+
+                let linked = info
+                    .app_password
+                    .iter()
+                    .flat_map(|route| route.steps.iter())
+                    .filter_map(|step| step.link.as_ref())
+                    .map(|link| link.page);
+
+                for page in linked {
+                    assert!(provider.page_url(page).is_some(), "{provider:?} {page:?}");
+                }
+
+                assert_eq!(
+                    info.setup_url.as_deref(),
+                    provider.page_url(ProviderPage::Setup),
+                    "{provider:?}"
+                );
+                assert_eq!(
+                    info.help_url.as_deref(),
+                    provider.page_url(ProviderPage::Help),
+                    "{provider:?}"
+                );
+            }
+
+            for page in [
+                ProviderPage::Setup,
+                ProviderPage::AppPassword,
+                ProviderPage::TwoStepVerification,
+                ProviderPage::Help,
+            ] {
+                let Some(address) = provider.page_url(page) else {
+                    continue;
+                };
+                let url = url::Url::parse(address).expect("an address");
+
+                assert_eq!(url.scheme(), "https", "{address}");
+                assert!(
+                    HOSTS.contains(&url.host_str().unwrap_or_default()),
+                    "{address}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn googles_warning_is_described_only_for_the_application_this_build_carries() {
+        let warning = describe(Provider::Google, BUILT_IN)
+            .sign_in_warning
+            .expect("the build's own application is unverified");
+
+        // Google's words, so that the screen is recognised when it arrives.
+        assert_eq!(warning.heading, "Google hasn't verified this app");
+        assert!(warning.explanation.contains("expected"));
+
+        // The two links nobody finds unaided, in the order they are pressed.
+        let advanced = warning
+            .steps
+            .iter()
+            .position(|step| step.contains("Advanced"))
+            .expect("Advanced");
+        let go_to = warning
+            .steps
+            .iter()
+            .position(|step| step.contains("Go to Halcyon (unsafe)"))
+            .expect("the link past the warning");
+        assert!(advanced < go_to);
+
+        // Someone's own application shows whatever Google shows for that one, and with no
+        // application there is no browser sign-in to warn about.
+        assert!(describe(Provider::Google, OWN).sign_in_warning.is_none());
+        assert!(describe(Provider::Google, None).sign_in_warning.is_none());
+
+        // Microsoft's sign-in has no such screen.
+        assert!(describe(Provider::Microsoft, BUILT_IN)
+            .sign_in_warning
+            .is_none());
+    }
+
+    #[test]
+    fn the_switch_puts_the_app_password_first_and_keeps_the_browser_sign_in() {
+        let browser_first = describe_offering(Provider::Google, BUILT_IN, SignInRoute::Browser);
+        let app_password_first =
+            describe_offering(Provider::Google, BUILT_IN, SignInRoute::AppPassword);
+
+        let offered_first =
+            |info: &ProviderInfo| info.app_password.as_ref().map(|route| route.offered_first);
+        assert_eq!(offered_first(&browser_first), Some(false));
+        assert_eq!(offered_first(&app_password_first), Some(true));
+
+        // Second, not gone: it is still the only way in for an account that cannot make an
+        // app password, and it still needs its warning explained.
+        assert!(!app_password_first.needs_oauth_client);
+        assert!(app_password_first.sign_in_warning.is_some());
+        assert_eq!(app_password_first.auth_kind, AuthKind::OAuth2);
+    }
+
+    #[test]
+    fn google_is_offered_in_the_browser_first_while_the_count_is_low() {
+        // Pinned, so that the switch cannot be thrown without this being read. Throw it when
+        // the Audience page's count nears 100 (it was 3 on 2026-11-26), and change this with
+        // it. See `GOOGLE_OFFERS_FIRST`.
+        assert_eq!(GOOGLE_OFFERS_FIRST, SignInRoute::Browser);
+        assert_eq!(Provider::Google.offers_first(), GOOGLE_OFFERS_FIRST);
+
+        for provider in [
+            Provider::Microsoft,
+            Provider::ICloud,
+            Provider::Yahoo,
+            Provider::Other,
+        ] {
+            assert_eq!(
+                provider.offers_first(),
+                SignInRoute::Browser,
+                "{provider:?}"
+            );
         }
     }
 

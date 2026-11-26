@@ -10840,3 +10840,168 @@ their test Gmail account.
   - a build setting that makes the app password the default, flipped by a Store update when
     the count nears the cap, because the app cannot count for itself.
 - Nothing is built yet. The choice of default is the user's.
+
+## 2026-11-26 — Unverified for good: Google's warning said first, the app password as the way on; 1.0.3 built
+
+Asked: _"let build this"_, with the five things recommended that morning quoted back, and then
+_"build what you recommeded"_. The browser sign-in stays first, as recommended. What the user had
+asked for in their own words: that someone opening the app for the first time is told how to sign
+in; that Google's warning _"should be told to user before hand about it so that user doesnt get
+scared and just quit the app"_; and that there is a way on when the hundred-user limit is reached.
+
+### Added
+
+- **A step before the browser: _Before You Sign In to Google_.** It comes after the address and
+  before anything opens. It quotes Google's heading, _"Google hasn't verified this app"_, says
+  that it is expected and why, and lists what to press: the account, **Advanced**, **Go to Halcyon
+  (unsafe)**, **Continue**. Its own button reads **Continue to Google**: the one Continue in the
+  assistant that leaves the app says where it goes.
+  - Only for the sign-in application the build carries (`ClientSource::Builtin`). Someone who
+    registered their own sees whatever Google shows for theirs, which for an application in
+    testing is a different screen with different buttons, and directions for the wrong screen
+    are worse than none.
+  - The words are Google's, taken from the recording made for its own review on 2026-11-16: the
+    link says _Halcyon_, and the last button is **Continue**.
+- **A step for the app password: _Sign In with an App Password_.** What an app password is and
+  which password it is not; then three numbered steps, with a button under each that opens the
+  page it happens on; then the box; then what it means when Google has no such page.
+  - It replaces one paragraph under a password box on the address step. That paragraph named a
+    page and a setting and left the order to the reader, and the order is the instruction:
+    without 2-Step Verification Google's app passwords page does not exist, and nothing there
+    says why.
+  - The three reasons Google gives for the page being missing are from its _Sign in with app
+    passwords_ help page: a security key as the only second step, a workplace or school account,
+    Advanced Protection.
+- **A browser sign-in that does not finish lands on the app password**, with a line saying what
+  happened and that Google _may_ have limited the sign-in. Four endings do this: cancelled, timed
+  out (the wait is five minutes), turned down, and no browser.
+  - This is the answer to the hundred-user limit, and it does not depend on knowing the count.
+    Google shows its error page to the person and tells the application nothing, so the
+    hundred-and-first person looks, from here, exactly like somebody who closed the tab.
+  - While it waits for the browser the assistant now also says: _"If Google shows an error
+    instead of its sign-in, press Cancel. There is another way in."_
+  - Not for failures an app password would not get round either: no connection, or an address
+    the core refuses. Those go back to the address with the message, as before.
+- **The switch: `GOOGLE_OFFERS_FIRST` in `accounts/provider.rs`**, `Browser` now. Set to
+  `AppPassword` it sends a Google account to the app password step straight from the address, and
+  the browser sign-in becomes the second choice on that step, still behind its warning.
+  - **Why a constant and not something the app works out.** The app cannot count Google's users:
+    it has no server, and Google tells it nothing. Only the publisher sees the number, on the
+    Audience page. A flag fetched from the site was considered and dropped: it would be a new
+    connection made by the app, which the privacy policy's list says does not exist, and the
+    Store build has no update check to ride on.
+  - Pinned by a test, so that it cannot be thrown without the comment beside it being read.
+  - Both positions are tested in the core (`describe_offering`), in the reducer and the sheet,
+    and in the browser suite through `?app-password-first=1`. The second position ships one day
+    and must not be met for the first time by the people it ships to.
+  - How to throw it, and what else has to change with it, is in `src-tauri/oauth/README.md`
+    under _Living unverified_.
+- **`ProviderPage`, and one table of every address the assistant can open**:
+  `Provider::page_url`. The window names a page (`setup`, `appPassword`, `twoStepVerification`,
+  `help`) and never sends an address. A name that is not one of the four does not deserialise.
+- **The same instructions on the site**: <https://halcyon.unikie1.com/gmail.html>, linked from
+  the home page and opened by a **Full Instructions** button on both new steps. Site commit
+  `10b6f78`, pushed and live.
+- **Tests.** Core: five new, on the guide's order, the page table, the warning's conditions,
+  both positions of the switch, and the pin. Reducer: 46, from 30. Sheet: a new file for the
+  warning and the fallback (10), and the app password file rewritten (10). Browser suite: two
+  new, two rewritten.
+
+### Changed
+
+- **How the assistant holds an app-password account: reversed from yesterday.** Yesterday's
+  state swapped the chosen provider for _Other_ and remembered Google in `appPasswordFor`. Now
+  `provider` stays Google and one flag, `viaAppPassword`, says how it signs in; what the account
+  is _saved as_ is answered in one place, `accountShape`: _Other_, on Google's servers. The swap
+  was right for one step and wrong for three: every later step had to ask "whose account is
+  this really", and the route could only be chosen by handing the reducer a second provider from
+  outside. What reaches the core is unchanged, and is asserted byte for byte as before.
+- **Cancel on a Google sign-in no longer returns to the address.** L30 (2026-11-15) sent it back
+  to the fields "with nothing to apologise for". For a provider with an app password it now goes
+  to that step, because the commonest reason to give up is a page of Google's that would not let
+  the person through. For Microsoft, which has one way in, it is as it was.
+- **The address step no longer holds the app password box**, and offers the choice of route only
+  where no warning step follows it. Otherwise the choice was offered twice.
+- **A refused app password comes back to the app password step**, with the password still in the
+  box. It came back to the address step, which is where the box used to be.
+- **`provider_open_setup` takes a page name** where it took `appPassword: bool`.
+  `provider::describe` takes the client's source where it took whether there was one.
+- **The assistant's content scrolls** when it is taller than the window allows, and each step
+  starts at its top. The app password step is the tallest there has been, and the window can be
+  as short as 480. The scrolling box is a focus ring's width larger all round and pulled back by
+  as much, because a ring is drawn outside its control and a scrolling box cuts off whatever is
+  outside it.
+- **Version 1.0.3.** `Halcyon_1.0.3.0_x64.msix`, 10,502,632 bytes, the updater compiled out and
+  checked in the binary. **Built, not submitted.**
+- `store/README.md`: the 1.0.3 release notes (448 characters), and the notes for certification
+  rewritten for the new steps, to be saved in Partner Center with the 1.0.3 package and not
+  before. `src-tauri/oauth/README.md`: where the review stopped, and _Living unverified_.
+
+### Verified
+
+- **The gate**, in parts and then whole: format, lint, stylelint, types; 445 unit tests in 54
+  files; 185 browser tests; `cargo fmt`, clippy, and the Rust suite (1,139 in the library).
+- **In a browser**, light and dark, at 1100×820 and at the 680×480 minimum: both new steps fit
+  the sheet at the larger size, and at the smaller one scroll under a footer that stays put.
+- **In the real window**, the 1.0.3 Store build against a scratch store, driven over CDP:
+  - the address step offers no route of its own;
+  - the warning step reads as written, and **Full Instructions** started the browser on
+    `https://halcyon.unikie1.com/gmail.html` (read from the command line of the browser process
+    the app started);
+  - **Use an App Password Instead** shows the guide with no reason above it;
+  - **Sign In with Google Instead** goes back to the warning, not to the browser;
+  - **Continue to Google** opened the browser and waited, with the line about an error page;
+  - **Cancel** landed on the app password step, with _"The Google sign-in was cancelled."_ and
+    the line about Google's limit above the guide, and no red error;
+  - **Back** from there is the address, still filled in.
+  - The log holds one warning, the cancelled sign-in. No account was added and no credential
+    was written.
+- **Not verified:** the hundred-and-first user. Nobody can be made to be one. What Google shows
+  then, and that it tells the application nothing, is taken from its documentation and from the
+  shape of the protocol, which is why the fallback covers every ending instead of one.
+
+### Incidents
+
+- **A wrong button name went to the user.** The recommendation that morning ended Google's
+  screens with _Allow_. The recording of 2026-11-16 says **Continue**, and the app and the site
+  say Continue. Found while writing the step, by looking instead of remembering.
+- **An address was written into the code before it was checked.** The 2-Step Verification page
+  went in as `…/signinoptions/two-step-verification`, from memory. Google asks for the password
+  again before showing either that or any page like it, so it could not be opened to look. What
+  could be read: Google's own Security page links _2-Step Verification_ to
+  `…/signinoptions/twosv`, and a made-up path beside it answers 404 at once where both real ones
+  answer with the sign-in. The code and the site use Google's own link. No password was entered.
+- **Each step arrived scrolled to its end on a short window.** The steps share one scrolling
+  box, and the button that leads on is at the bottom of the one before. Seen in the browser
+  screenshots, where the app password step opened with its first lines out of sight. Fixed, and
+  the reason is beside the fix.
+- **The isolated run started a second Chrome.** The run redirects `LOCALAPPDATA`, the browser the
+  app starts inherits it, and Chrome took that as a new profile in the scratch folder. So the two
+  pages opened in a fresh, signed-out Chrome and not in the user's. It was closed afterwards,
+  identified by its command line and start time; the user's own Chrome was not running by then.
+- **Two lines of the driver's log were wrong.** It looked for `role="status"` in the whole
+  window, where something else carries that role, and reported a reason showing where there was
+  none and an empty one where there was text. The screenshots are the evidence for both.
+- **Playwright's `getByLabel('App Password')` matched the list** labelled _How to make an app
+  password_ as well as the box. The lookups are exact now.
+- **A one-line script for the site applied half of itself**: it wrote `gmail.html`, then failed
+  on `index.html`, whose line endings were not what it matched on. The rest was done with the
+  editor.
+- Stylelint (`comment-empty-line-before`) and `cargo fmt` each stopped the gate once, on new
+  code. A first read of the Rust results was of test names containing "error", cut off before
+  the totals; it was run again and read properly.
+
+### Notes
+
+- **1.0.2 passed certification and is live**, read in Partner Center on 2026-11-26: _"Your latest
+  product is now available on Microsoft Store"_, with submission 4 as the Store's presence. So
+  1.0.3 can be submitted whenever the user says. The package again has to be dragged in by hand.
+- **The privacy policy is unchanged.** The app opens the site page in the user's browser at
+  their click, as it already opens Apple's, Yahoo's and Google's. It makes no new connection of
+  its own, and what is stored and where is the same.
+- **The site page describes 1.0.3**, and says so at its foot with what differs in 1.0.2, which is
+  what the Store serves until 1.0.3 is submitted and passes.
+- **Not touched, and wrong:** the site's home page still says _"Halcyon is not yet released"_
+  and names a releases page. It has been in the Store since October. Told to the user.
+- The count on Google's Audience page should be looked at now and then. Nothing else will say
+  when the switch is due.

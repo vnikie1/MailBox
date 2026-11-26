@@ -478,6 +478,15 @@
   --assistant-step-gap: var(--sp-5);
   --assistant-footer-gap: var(--sp-4);
 
+  /* The two steps that are read, not filled in: a quoted heading and a numbered list. */
+  --assistant-quote-rule: 3px;
+  --assistant-guide-indent: 22px;
+
+  /* The tallest the assistant's content may be before it scrolls. The app password step is the
+   * longest, and the window may be as short as 480: what is left once the title, the footer and
+   * the sheet's own padding are taken off. */
+  --assistant-max-height: calc(100vh - 220px);
+
   --provider-tile-height: 64px;
   --provider-tile-radius: var(--r-lg);
   --provider-tile-pad-x: var(--sp-5);

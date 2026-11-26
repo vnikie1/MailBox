@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useReducer, useRef } from 'react'
+import { useCallback, useEffect, useMemo, useReducer, useRef } from 'react'
 import {
   AtSign,
   Cloud,
@@ -11,8 +11,10 @@ import {
 import type { LucideIcon } from 'lucide-react'
 
 import type { AccountInput } from '@/lib/generated/AccountInput'
+import type { AppPasswordRoute } from '@/lib/generated/AppPasswordRoute'
 import type { ProviderInfo } from '@/lib/generated/ProviderInfo'
 import type { ServerInput } from '@/lib/generated/ServerInput'
+import type { SignInWarning } from '@/lib/generated/SignInWarning'
 import {
   accountAddOauth,
   accountAddPassword,
@@ -26,9 +28,29 @@ import { cx } from '@/lib/cx'
 import { Button, Select, Sheet, TextField, useToast, type SelectOption } from '@/ui'
 
 import { DiagnosticList } from './DiagnosticList'
-import { INITIAL, canContinue, looksLikeEmail, reduce, titleFor } from './model'
+import {
+  INITIAL,
+  accountShape,
+  appPasswordRoute,
+  canContinue,
+  looksLikeEmail,
+  reduce,
+  signsInWithBrowser,
+  titleFor,
+  type FallbackReason,
+  type StepName,
+} from './model'
 import { useProviders } from './queries'
 import styles from './AccountAssistant.module.css'
+
+/** The steps with something before them to go back to. Not the test, which has only Cancel. */
+const BACKABLE: readonly StepName[] = [
+  'identity',
+  'signInNotice',
+  'appPassword',
+  'servers',
+  'report',
+]
 
 const PROVIDER_ICONS: Record<string, LucideIcon> = {
   google: Mail,
@@ -70,6 +92,14 @@ export function AccountAssistant({ open, onOpenChange, firstRun = false }: Accou
    */
   const lookedUp = useRef('')
 
+  // Each step starts at its top. The steps share one scrolling box, and on a short window the
+  // button that leads to the next step is at the bottom of this one: without this the next step
+  // arrived already scrolled to its end, with its first lines out of sight. Seen in the browser.
+  const body = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (body.current !== null) body.current.scrollTop = 0
+  }, [state.step])
+
   // Cleared on close rather than on open, so a reopened sheet never flashes the last
   // attempt's password or diagnostic report before resetting.
   useEffect(() => {
@@ -81,10 +111,15 @@ export function AccountAssistant({ open, onOpenChange, firstRun = false }: Accou
 
   /* --------------------------------------------------------------- autodiscovery */
 
+  // Whether the account is being added with its provider's app password. A boolean, because
+  // that is all the effects below turn on.
+  const usesAppPassword = appPasswordRoute(state) !== null
+
   useEffect(() => {
     if (state.step !== 'identity') return
-    // Nothing to find out. An app password goes to its provider's own servers.
-    if (state.appPasswordFor !== null) return
+    // Nothing to find out. An app password goes to its provider's own servers, and the
+    // provider was chosen on purpose.
+    if (usesAppPassword) return
     if (!looksLikeEmail(state.email)) return
 
     const email = state.email.trim().toLowerCase()
@@ -121,65 +156,57 @@ export function AccountAssistant({ open, onOpenChange, firstRun = false }: Accou
       cancelled = true
       window.clearTimeout(timer)
     }
-  }, [state.step, state.email, state.provider?.id, state.appPasswordFor, providers.data])
-
-  /* ------------------------------------------------------------- the app password */
-
-  // What an account added with an app password is saved as. Looked up rather than assumed:
-  // without it there is nothing to switch to, and the door is not shown.
-  const other = providers.data?.find((info) => info.id === 'other')
-
-  const startAppPassword =
-    other === undefined
-      ? undefined
-      : () => {
-          dispatch({ type: 'useAppPassword', other })
-        }
+  }, [state.step, state.email, state.provider?.id, usesAppPassword, providers.data])
 
   /* ------------------------------------------------------------------- the test */
 
-  const serversFor = useCallback((): { imap?: ServerInput; smtp?: ServerInput } => {
-    if (state.imap === null || state.smtp === null) return {}
-    return { imap: state.imap, smtp: state.smtp }
-  }, [state.imap, state.smtp])
+  // What the core is asked to test and to save. An account added with Google's app password is
+  // an Other account on Google's servers by the time it gets here; see `accountShape`.
+  const { provider: chosen, viaAppPassword, imap, smtp } = state
+  const shape = useMemo(
+    () => accountShape({ provider: chosen, viaAppPassword, imap, smtp }),
+    [chosen, viaAppPassword, imap, smtp],
+  )
 
   const runTest = useCallback(async () => {
-    if (state.provider === null) return
+    if (shape === null) return
 
     dispatch({ type: 'busy', busy: true })
 
     try {
       const report = await accountTest({
         email: state.email.trim(),
-        provider: state.provider.id,
-        password: state.provider.authKind === 'password' ? state.password : undefined,
-        ...serversFor(),
+        provider: shape.provider,
+        password: shape.password ? state.password : undefined,
+        // Both or neither: a known provider's servers are the core's to supply.
+        ...(shape.imap !== null && shape.smtp !== null
+          ? { imap: shape.imap, smtp: shape.smtp }
+          : {}),
       })
       dispatch({ type: 'tested', report })
     } catch (error) {
-      dispatch({ type: 'failed', message: messageOf(error) })
+      dispatch({ type: 'failed', message: messageOf(error), code: codeOf(error) })
     }
-  }, [state.provider, state.email, state.password, serversFor])
+  }, [shape, state.email, state.password])
 
   const save = useCallback(async () => {
-    if (state.provider === null) return
+    if (shape === null) return
 
     const input: AccountInput = {
       displayName: state.displayName.trim(),
       email: state.email.trim(),
-      provider: state.provider.id,
-      imap: state.imap,
-      smtp: state.smtp,
+      provider: shape.provider,
+      imap: shape.imap,
+      smtp: shape.smtp,
       color: null,
     }
 
     dispatch({ type: 'busy', busy: true })
 
     try {
-      const added =
-        state.provider.authKind === 'oAuth2'
-          ? await accountAddOauth(input)
-          : await accountAddPassword(input, state.password)
+      const added = shape.password
+        ? await accountAddPassword(input, state.password)
+        : await accountAddOauth(input)
 
       if (!added.report.ok) {
         // The sign-in worked and the mailbox did not. That is a different failure from a
@@ -196,18 +223,14 @@ export function AccountAssistant({ open, onOpenChange, firstRun = false }: Accou
         dispatch({ type: 'cancelled' })
         return
       }
-      dispatch({ type: 'failed', message: messageOf(error) })
+      // With its code, which is what tells a browser sign-in that did not finish from a
+      // failure that an app password would not get round either.
+      dispatch({ type: 'failed', message: messageOf(error), code: codeOf(error) })
     }
-  }, [
-    state.provider,
-    state.displayName,
-    state.email,
-    state.password,
-    state.imap,
-    state.smtp,
-    toast,
-    onOpenChange,
-  ])
+  }, [shape, state.displayName, state.email, state.password, toast, onOpenChange])
+
+  // Whether adding this account means the provider's page in a browser.
+  const viaBrowser = signsInWithBrowser(state)
 
   // The test step has no controls of its own; entering it is what starts the work.
   useEffect(() => {
@@ -215,12 +238,17 @@ export function AccountAssistant({ open, onOpenChange, firstRun = false }: Accou
 
     // An OAuth account is signed in and tested in one go, because the browser round trip
     // *is* the test — asking the user to authorise twice would be absurd.
-    void (state.provider?.authKind === 'oAuth2' ? save() : runTest())
-  }, [state.step, state.busy, state.provider?.authKind, runTest, save])
+    void (viaBrowser ? save() : runTest())
+  }, [state.step, state.busy, viaBrowser, runTest, save])
 
   /* ------------------------------------------------------------------- rendering */
 
   const provider = state.provider
+  const route = appPasswordRoute(state)
+
+  const startAppPassword = () => {
+    dispatch({ type: 'useAppPassword' })
+  }
 
   const footer = (
     <div className={styles.footer}>
@@ -231,7 +259,7 @@ export function AccountAssistant({ open, onOpenChange, firstRun = false }: Accou
       )}
 
       <div className={styles.actions}>
-        {state.step === 'testing' && provider?.authKind === 'oAuth2' && (
+        {state.step === 'testing' && viaBrowser && (
           // Even on first run. The wait for the browser was five minutes with nothing to end it,
           // and a sign-in abandoned there left only the spinner (L30).
           <Button
@@ -255,7 +283,7 @@ export function AccountAssistant({ open, onOpenChange, firstRun = false }: Accou
           </Button>
         )}
 
-        {(state.step === 'identity' || state.step === 'servers' || state.step === 'report') && (
+        {BACKABLE.includes(state.step) && (
           <Button
             variant="bordered"
             onClick={() => {
@@ -286,7 +314,12 @@ export function AccountAssistant({ open, onOpenChange, firstRun = false }: Accou
               dispatch({ type: 'continue' })
             }}
           >
-            {state.step === 'report' ? 'Try Again' : 'Continue'}
+            {/* Named for where it goes, on the one step whose Continue leaves the app. */}
+            {state.step === 'report'
+              ? 'Try Again'
+              : state.step === 'signInNotice' && provider !== null
+                ? `Continue to ${provider.displayName}`
+                : 'Continue'}
           </Button>
         )}
       </div>
@@ -301,7 +334,7 @@ export function AccountAssistant({ open, onOpenChange, firstRun = false }: Accou
       className={styles.sheet}
       footer={footer}
     >
-      <div className={styles.body}>
+      <div ref={body} className={styles.body}>
         {state.step === 'provider' && (
           <ProviderStep
             providers={providers.data ?? []}
@@ -316,7 +349,7 @@ export function AccountAssistant({ open, onOpenChange, firstRun = false }: Accou
         {state.step === 'identity' && provider !== null && (
           <IdentityStep
             provider={provider}
-            appPasswordFor={state.appPasswordFor}
+            usesAppPassword={route !== null}
             displayName={state.displayName}
             email={state.email}
             password={state.password}
@@ -324,6 +357,29 @@ export function AccountAssistant({ open, onOpenChange, firstRun = false }: Accou
               dispatch({ type: 'edit', field, value })
             }}
             onUseAppPassword={startAppPassword}
+            onUseBrowserSignIn={() => {
+              dispatch({ type: 'useBrowserSignIn' })
+            }}
+          />
+        )}
+
+        {state.step === 'signInNotice' && provider?.signInWarning != null && (
+          <SignInNoticeStep
+            provider={provider}
+            warning={provider.signInWarning}
+            onUseAppPassword={startAppPassword}
+          />
+        )}
+
+        {state.step === 'appPassword' && provider !== null && route !== null && (
+          <AppPasswordStep
+            provider={provider}
+            route={route}
+            fellBack={state.fellBack}
+            password={state.password}
+            onEdit={(value) => {
+              dispatch({ type: 'edit', field: 'password', value })
+            }}
             onUseBrowserSignIn={() => {
               dispatch({ type: 'useBrowserSignIn' })
             }}
@@ -345,10 +401,19 @@ export function AccountAssistant({ open, onOpenChange, firstRun = false }: Accou
           <div className={styles.testing}>
             <Loader2 className={styles.spinner} aria-hidden />
             <p className={styles.testingText}>
-              {provider?.authKind === 'oAuth2'
+              {viaBrowser
                 ? 'Finish signing in with your browser. Halcyon is waiting for it.'
                 : 'Connecting to the incoming and outgoing servers.'}
             </p>
+
+            {/* The provider's own error page tells Halcyon nothing, so the wait would go on
+                with no sign that there is anywhere else to go. Cancel is the way to it. */}
+            {viaBrowser && provider?.appPassword != null && (
+              <p className={styles.testingText}>
+                If {provider.displayName} shows an error instead of its sign-in, press Cancel. There
+                is another way in.
+              </p>
+            )}
           </div>
         )}
 
@@ -371,7 +436,7 @@ function ProviderStep({
   providers: ProviderInfo[]
   selected: ProviderInfo | null
   onPick: (provider: ProviderInfo) => void
-  onUseAppPassword: (() => void) | undefined
+  onUseAppPassword: () => void
 }) {
   return (
     <div className={styles.step}>
@@ -452,7 +517,7 @@ function ProviderStep({
 
               {/* The other way round a missing application, where the provider has one. It needs
                   no application at all, so this is the build with the most use for it. */}
-              {selected.appPassword !== null && onUseAppPassword !== undefined && (
+              {selected.appPassword !== null && (
                 <Button variant="plain" onClick={onUseAppPassword}>
                   Use an App Password Instead
                 </Button>
@@ -484,7 +549,7 @@ function ProviderStep({
 
 function IdentityStep({
   provider,
-  appPasswordFor,
+  usesAppPassword,
   displayName,
   email,
   password,
@@ -493,17 +558,20 @@ function IdentityStep({
   onUseBrowserSignIn,
 }: {
   provider: ProviderInfo
-  /** The provider whose app password this is, when it is one. See `AssistantState`. */
-  appPasswordFor: ProviderInfo | null
+  /** Whether this provider's app password is being used in place of its browser sign-in. */
+  usesAppPassword: boolean
   displayName: string
   email: string
   password: string
   onEdit: (field: 'displayName' | 'email' | 'password', value: string) => void
-  onUseAppPassword: (() => void) | undefined
+  onUseAppPassword: () => void
   onUseBrowserSignIn: () => void
 }) {
   const touched = email.length > 0
-  const route = appPasswordFor?.appPassword ?? null
+
+  // The choice between the two ways in is put on the step that explains the browser's warning,
+  // where there is one. Only a sign-in with no such step has to offer it here.
+  const choosesHere = provider.signInWarning === null
 
   return (
     <div className={styles.step}>
@@ -533,43 +601,34 @@ function IdentityStep({
         }}
       />
 
-      {provider.authKind === 'password' ? (
-        <>
-          <TextField
-            label={provider.id === 'other' && route === null ? 'Password' : 'App Password'}
-            type="password"
-            autoComplete="current-password"
-            value={password}
-            description={route?.note ?? provider.setupNote ?? undefined}
-            onChange={(event) => {
-              onEdit('password', event.currentTarget.value)
-            }}
-          />
+      {usesAppPassword ? (
+        // The password itself is asked for on the next step, beside how to make one. Here it
+        // would be a box with a paragraph under it, which is what it was.
+        <div className={styles.note}>
+          <p className={styles.noteText}>
+            Next, Halcyon shows how to make an app password for this account. It takes about two
+            minutes.
+          </p>
 
-          {/* Nobody arrives here having seen the provider step's note for this, because there
-              is none: the page that makes the password, and the way back, are both here. */}
-          {appPasswordFor !== null && (
-            <div className={styles.noteActions}>
-              <Button
-                variant="plain"
-                icon={ExternalLink}
-                onClick={() => {
-                  void providerOpenSetup(appPasswordFor.id, true)
-                }}
-              >
-                Open in browser
-              </Button>
-
-              {/* Not where the browser sign-in cannot work: it would be a way back to a step
-                  that only fails. */}
-              {!appPasswordFor.needsOauthClient && (
-                <Button variant="plain" onClick={onUseBrowserSignIn}>
-                  Sign In with {appPasswordFor.displayName} Instead
-                </Button>
-              )}
-            </div>
+          {/* Not where the browser sign-in cannot work: it would be a way to a step that only
+              fails. */}
+          {choosesHere && !provider.needsOauthClient && (
+            <Button variant="plain" onClick={onUseBrowserSignIn}>
+              Sign In with {provider.displayName} Instead
+            </Button>
           )}
-        </>
+        </div>
+      ) : provider.authKind === 'password' ? (
+        <TextField
+          label={provider.id === 'other' ? 'Password' : 'App Password'}
+          type="password"
+          autoComplete="current-password"
+          value={password}
+          description={provider.setupNote ?? undefined}
+          onChange={(event) => {
+            onEdit('password', event.currentTarget.value)
+          }}
+        />
       ) : (
         // No password field at all for an OAuth provider. There is nothing for the user to
         // type, and a box here would invite them to type their Google password into an app
@@ -577,9 +636,8 @@ function IdentityStep({
         <div className={styles.note}>
           <p className={styles.noteText}>{provider.setupNote}</p>
 
-          {/* docs/05 §2's third mitigation, and it has to be here: this is where someone
-              comes back to when Google has turned the browser sign-in away. */}
-          {provider.appPassword !== null && onUseAppPassword !== undefined && (
+          {/* docs/05 §2's third mitigation. */}
+          {choosesHere && provider.appPassword !== null && (
             <Button variant="plain" onClick={onUseAppPassword}>
               Use an App Password Instead
             </Button>
@@ -587,6 +645,176 @@ function IdentityStep({
         </div>
       )}
     </div>
+  )
+}
+
+/**
+ * What the provider's sign-in page is about to show, said before the browser opens.
+ *
+ * Google puts "Google hasn't verified this app" in front of every sign-in to Halcyon, and the
+ * way past it is a link marked "unsafe". Nobody who meets that unprepared should carry on, and
+ * mostly they do not. So the warning is named here first, with the reason and the links to
+ * press, and with the way in that has no warning at all.
+ */
+function SignInNoticeStep({
+  provider,
+  warning,
+  onUseAppPassword,
+}: {
+  provider: ProviderInfo
+  warning: SignInWarning
+  onUseAppPassword: () => void
+}) {
+  return (
+    <div className={styles.step}>
+      <p className={styles.prose}>
+        Halcyon opens {provider.displayName}&rsquo;s sign-in page in your browser.{' '}
+        {provider.displayName} will first show a warning:
+      </p>
+
+      {/* The provider's own words, set apart so that they are recognised when they arrive. */}
+      <p className={styles.quoted}>{warning.heading}</p>
+
+      <p className={styles.prose}>{warning.explanation}</p>
+
+      <ol className={styles.guide} aria-label="To carry on past the warning">
+        {warning.steps.map((step) => (
+          <li key={step} className={styles.guideStep}>
+            {step}
+          </li>
+        ))}
+      </ol>
+
+      <div className={styles.note}>
+        {provider.appPassword !== null && (
+          <p className={styles.noteText}>
+            Rather not go past a warning? An app password signs you in with no warning page. It
+            takes about two minutes.
+          </p>
+        )}
+
+        <div className={styles.noteActions}>
+          {provider.appPassword !== null && (
+            <Button variant="plain" onClick={onUseAppPassword}>
+              Use an App Password Instead
+            </Button>
+          )}
+
+          <HelpButton provider={provider} />
+        </div>
+      </div>
+    </div>
+  )
+}
+
+/** What happened to the browser sign-in, for someone who has just been brought here by it. */
+const FALLBACK_LEAD: Record<FallbackReason, (provider: string) => string> = {
+  cancelled: (provider) => `The ${provider} sign-in was cancelled.`,
+  timedOut: (provider) => `The ${provider} sign-in was not finished.`,
+  refused: (provider) => `${provider} turned the sign-in down.`,
+  browser: () => 'Halcyon could not open your browser.',
+}
+
+/**
+ * How to make an app password, and the box it goes in.
+ *
+ * A step of its own, in order, with a button for each page. It was one paragraph under the
+ * password box, which named a page and a setting and left the order to the reader, and the
+ * order is the instruction: Google's app passwords page does not exist for an account without
+ * 2-Step Verification, and nothing there says why.
+ */
+function AppPasswordStep({
+  provider,
+  route,
+  fellBack,
+  password,
+  onEdit,
+  onUseBrowserSignIn,
+}: {
+  provider: ProviderInfo
+  route: AppPasswordRoute
+  /** Set when a browser sign-in that did not finish is what brought the user here. */
+  fellBack: FallbackReason | null
+  password: string
+  onEdit: (value: string) => void
+  onUseBrowserSignIn: () => void
+}) {
+  // Not where the browser sign-in cannot work: it would be a way to a step that only fails.
+  const canUseBrowser = !provider.needsOauthClient
+
+  return (
+    <div className={styles.step}>
+      {fellBack !== null && (
+        <p className={styles.callout} role="status">
+          {FALLBACK_LEAD[fellBack](provider.displayName)} {route.afterFailedSignIn}
+        </p>
+      )}
+
+      <p className={styles.prose}>{route.note}</p>
+
+      <ol className={styles.guide} aria-label="How to make an app password">
+        {route.steps.map((step) => (
+          <li key={step.text} className={styles.guideStep}>
+            {step.text}
+
+            {step.link !== null && (
+              <Button
+                variant="plain"
+                icon={ExternalLink}
+                className={styles.guideLink}
+                onClick={() => {
+                  // The page by name. Which address that is belongs to the core.
+                  void providerOpenSetup(provider.id, step.link?.page)
+                }}
+              >
+                {step.link.label}
+              </Button>
+            )}
+          </li>
+        ))}
+      </ol>
+
+      <TextField
+        label="App Password"
+        type="password"
+        autoComplete="current-password"
+        value={password}
+        onChange={(event) => {
+          onEdit(event.currentTarget.value)
+        }}
+      />
+
+      <div className={styles.note}>
+        <p className={styles.noteText}>{route.unavailable}</p>
+
+        <div className={styles.noteActions}>
+          {canUseBrowser && (
+            <Button variant="plain" onClick={onUseBrowserSignIn}>
+              Sign In with {provider.displayName} Instead
+            </Button>
+          )}
+
+          <HelpButton provider={provider} />
+        </div>
+      </div>
+    </div>
+  )
+}
+
+/** Opens Halcyon's own instructions for a provider, where it has a page of them. */
+function HelpButton({ provider }: { provider: ProviderInfo }) {
+  if (provider.helpUrl === null) return null
+
+  return (
+    <Button
+      variant="plain"
+      icon={ExternalLink}
+      onClick={() => {
+        void providerOpenSetup(provider.id, 'help')
+      }}
+    >
+      Full Instructions
+    </Button>
   )
 }
 

@@ -320,6 +320,7 @@ import type { DiagnosticReport } from './generated/DiagnosticReport'
 import type { DiscoveryResult } from './generated/DiscoveryResult'
 import type { OAuthClientStatus } from './generated/OAuthClientStatus'
 import type { ProviderInfo } from './generated/ProviderInfo'
+import type { ProviderPage } from './generated/ProviderPage'
 import type { ServerInput } from './generated/ServerInput'
 
 /**
@@ -469,17 +470,20 @@ export async function oauthClientSet(
 }
 
 /**
- * Opens a provider's setup page in the browser, or with `appPassword` the page where it issues
- * app passwords. Which page is the core's to say: only the provider and the kind go over.
+ * Opens one of a provider's pages in the browser: its setup page, or the one named. Which
+ * address that is belongs to the core: only the provider and the page's name go over.
  */
-export async function providerOpenSetup(provider: string, appPassword = false): Promise<void> {
+export async function providerOpenSetup(
+  provider: string,
+  page: ProviderPage = 'setup',
+): Promise<void> {
   if (!runningInTauri) {
     // A browser can open its own tab, and doing the real thing is better than refusing.
-    const url = browser.providerSetupUrl(provider, appPassword)
+    const url = browser.providerSetupUrl(provider, page)
     if (url !== null) window.open(url, '_blank', 'noopener,noreferrer')
     return
   }
-  await invoke('provider_open_setup', { provider, appPassword })
+  await invoke('provider_open_setup', { provider, page })
 }
 
 export async function onAccountsChanged(handler: () => void): Promise<UnlistenFn> {
