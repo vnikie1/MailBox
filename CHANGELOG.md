@@ -10791,3 +10791,33 @@ their test Gmail account.
     pasted into the chat this morning, and to delete that one at
     `myaccount.google.com/apppasswords`. Neither can be checked from here: the credential's
     value is not readable, and was not read.
+
+## 2026-11-26 — TAC Security answers the CASA enquiry
+
+### Notes
+
+- **TAC Security replied in person** to the enquiry of 24 November, on 26 November at 03:52 IST.
+  Gmail shows the sender as _Google CASA_, because that is the name on TAC's own
+  `GoogleCASA@tacsecurity.com` address, so it reads as a mail from Google. It is not: Google has
+  sent nothing since 24 November, and the user's _"a mail from google and tac"_ is this one mail.
+  - **Price, the same as the automatic reply.** Basic AL1 is USD 675: one assessment, up to two
+    revalidation cycles, the Letter of Validation. Premium AL1 is USD 855: revalidation without
+    limit until the letter is issued, and more help with fixes. Tax is added at purchase where
+    it applies. There is no rate for open-source or free apps.
+  - **The yearly renewal is a separate purchase** each time Google requires it, at whatever the
+    price is then. Neither plan includes it.
+  - Either plan is quoted at one to three weeks.
+  - At onboarding they may ask for: the application's details and an architecture overview, the
+    Google Cloud project and OAuth configuration, test accounts with testing instructions,
+    documentation and assessment evidence, and a technical contact.
+  - **Three of the six questions were not answered**, each put off to "onboarding": what is
+    scanned and with which tools, which requirements apply to an app with no server, and whether
+    anything about this app would move it to AL2. It says only that TAC "can assess applications
+    that use Google OAuth" and that controls which do not apply are handled in scoping. It does
+    not say whether onboarding comes before payment, or whether TAC sends the letter to Google
+    or hands it over.
+  - What TAC wants is a yes or a no on going ahead. It sets no date; Google's is 17 February
+    2027.
+- **Nothing was bought and nothing was sent in reply.** Paying for the assessment or staying
+  unverified, with the 100-user cap and the app-password route that 1.0.2 adds, is the user's
+  decision and is still open.
