@@ -11206,3 +11206,37 @@ be done from here is done, and the next is the publisher's hand on a file.
   the second Credentials row. Its value is masked, and trying it is the publisher's to do. If
   any app password on the test account was deleted since 2026-11-25, make sure it was not that
   one.
+
+## 2026-11-27 — The 1.0.3 package is in the draft; ready, and not submitted
+
+The publisher dragged the package in. What was left to check is checked, and the one thing left
+is the button, which waits for their word.
+
+### Verified
+
+- **Packages**: `Halcyon_1.0.3.0_x64.msix`, _Validated_, v1.0.3.0, X64, `Windows.Desktop` from
+  10.0.22000.0, with the usual warning that `runFullTrust` needs approval. Saving the page dropped
+  1.0.2.0, as a higher version for the same customers does.
+- **Submission options**: the `runFullTrust` justification carried over this time, 497
+  characters, the same text as `store/README.md` §6 by hash. Publishing as soon as it passes.
+- **The draft as a whole**: pricing and properties _Unchanged_, age ratings _Complete_, packages
+  and listings _Updated_, options _Unchanged_, and **Submit for certification** enabled.
+
+### Incidents
+
+- **"There is no Chrome tab open."** The tab left on the _Packages_ page was in a Chrome window
+  that was minimised, with another tab in front. Told that a tab was open, the publisher looked
+  and found none. Opened the page again in a tab of its own and brought the window to the front.
+  Leaving something for a person to act on means leaving it where they can see it.
+- **Partner Center said the upload had failed when it had not.** The first look after the upload
+  read _"This package didn't finish processing. Remove it and upload it again."_ A reload twenty
+  seconds later showed the package processed and valid. Nothing was removed. Had the advice been
+  followed, the publisher would have been asked to drag the file a second time for nothing.
+- The first tab was closed by someone between the two looks, and the page was reopened in a new
+  one. Nothing was lost by it: the draft is kept by Partner Center, not by the tab.
+
+### Notes
+
+- The `runFullTrust` field is on _Submission options_ only when a package that asks for the
+  capability is in the draft. That is why it was missing before the upload, and it is not a sign
+  that the text was lost.

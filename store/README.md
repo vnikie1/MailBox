@@ -80,16 +80,22 @@ rebuild. `make-msix.ps1` reads it from there.
 
 **Submission 5, drafted 2026-11-27 for 1.0.3.0.** What is in the draft, and what is not:
 
-- **Saved:** the 1.0.3 release notes (§5, 514 characters) and the reviewers' steps for 1.0.3 (§6,
-  1,800 characters), each read back after a reload and matched to this file by hash. Both
+- **The texts:** the 1.0.3 release notes (§5, 514 characters) and the reviewers' steps for 1.0.3
+  (§6, 1,800 characters), each read back after a reload and matched to this file by hash. Both
   Credentials rows are there.
-- **Not in it yet: the package.** A new draft starts with the last one's, `Halcyon_1.0.2.0_x64.msix`.
-  The publisher drags the 1.0.3 file onto the _Packages_ page: it is 19,624 bytes over the 10 MiB
-  that the browser extension driving Partner Center can upload, as 1.0.2 was 13 KB over.
-- **To look at once the package is in:** that it validates as 1.0.3.0 x64 and 1.0.2.0 leaves the
-  list, and _Submission options_. Before the new package that page showed no `runFullTrust` field
-  at all and read _Unchanged_; for 1.0.2 the field appeared, empty, only after the upload (§6).
-- Then **Submit for certification**, on the publisher's word.
+- **The package, dragged in by the publisher the same day.** A new draft starts with the last
+  one's, `Halcyon_1.0.2.0_x64.msix`. The 1.0.3 file is 19,624 bytes over the 10 MiB that the
+  browser extension driving Partner Center can upload, as 1.0.2 was 13 KB over, so it goes in by
+  hand. It reads _Validated_, 1.0.3.0 x64, with the usual warning that `runFullTrust` needs
+  approval; saving the page dropped 1.0.2.0 from the list.
+- **Right after the upload the page said the package _"didn't finish processing. Remove it and
+  upload it again"_.** It had not failed. A reload twenty seconds later showed it processed. Reload
+  before removing anything.
+- **_Submission options_**: the `runFullTrust` text carried over this time, 497 characters,
+  matched to §6 by hash, and the page reads _Unchanged_. It is only on the page once a package
+  that asks for the capability is in the draft: before the upload there was no field at all.
+  Publishing is set to go out as soon as it passes.
+- **Ready on 2026-11-27 and not submitted.** **Submit for certification** is the publisher's word.
 
 `make-msix.ps1` also reads back the manifest it is about to pack, and stops if `MinVersion` is not
 what the source says or is at or below the Store's floor of 10.0.17134.0. Until 2026-10-02 it
