@@ -11268,3 +11268,22 @@ Asked: _"submit"_.
   publisher has not asked for a push.
 - **Next look**: whether it passed. On a pass, the Store listing shows 1.0.3 and the site's
   `gmail.html`, which already describes 1.0.3, is true for everyone.
+
+## 2026-11-27 — The work since 1.0.2 pushed to GitHub
+
+Asked: _"commit and push changes"_.
+
+### Changed
+
+- **`main` pushed to `origin`** (`a5a5f66..205fd18`), nineteen commits: Gmail by app password
+  and 1.0.2, the privacy policy 1.4, the CASA correspondence and the decision against it, the
+  Google warning said first with the app password as the way on, the picture guides, 1.0.3 and
+  its submission. There was nothing to commit first: the tree was clean.
+
+### Verified
+
+- **Nothing that must stay out went out.** The repository is public, so the outgoing changes and
+  their messages were searched before the push: the reviewers' test address appears in neither,
+  the only sixteen letters in four groups are the made-up `abcd efgh ijkl mnop` of the pictures
+  and tests, and the only addresses added are test fixtures and TAC Security's public ones.
+- After the push, `main` and `origin/main` are the same commit.
