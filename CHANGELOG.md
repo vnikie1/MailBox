@@ -11154,3 +11154,55 @@ Asked: _"got a mail from tac security please check"_.
   owed no answer; a line saying we are not going ahead would be a courtesy, and is the user's
   to ask for.
 - Nothing newer from Google about the verification request was in the inbox.
+
+## 2026-11-27 — Submission 5 drafted for 1.0.3; the package waits to be dragged in
+
+Asked: _"prepare the app for submission now"_. Prepared, not submitted: the last step that can
+be done from here is done, and the next is the publisher's hand on a file.
+
+### Changed
+
+- **Partner Center, submission 5 (draft, started today).**
+  - _Store listing_ → _What's new in this version_: the 1.0.3 text from `store/README.md` §5,
+    514 characters, in place of 1.0.2's 314.
+  - _Additional Testing Information_ → _Description_: the reviewers' steps for 1.0.3 from §6,
+    1,800 characters, in place of 1.0.2's 1,434.
+  - Nothing else touched: pricing, properties, age rating, publishing hold (publish as soon as
+    it passes) and both Credentials rows are as submission 4 left them.
+- `store/README.md` says what is in the draft and what is still to do.
+
+### Verified
+
+- **The package is the build that was tested.** `Halcyon_1.0.3.0_x64.msix`, 10,505,384 bytes,
+  SHA-256 `33fae36a…85dde4`. The `Halcyon.exe` inside it has the same hash (`aefc8bc1…405c61b1`)
+  as `target/release/Halcyon.exe`, which is the binary yesterday's first-run walk drove. No file
+  under `src`, `src-tauri/src`, the manifest, the capabilities or the lock files is newer than it,
+  and the only commit since the last green gate (`ac742cb`) is a changelog note.
+- **Its manifest**: `Unikie1.HalcyonMail`, `CN=AFB09E9D-38C1-4779-9510-AF7E1F2C78F4`, `1.0.3.0`,
+  x64, `MinVersion` 10.0.22000.0, `en-gb`, `runFullTrust` and `internetClient` and nothing more.
+- **Both texts went in whole.** Each was taken from `store/README.md` by a script, set in the
+  form, saved, the page reloaded, and the field's SHA-256 compared with the file's: equal, both
+  times. The listing's counter fell to 986 of 1,500, which is how the form shows it took the text.
+- **The gate was not run again.** Nothing it checks has changed since it last passed.
+
+### Incidents
+
+- **The package cannot be uploaded from here, again.** The extension that drives the browser
+  takes 10 MiB in one upload and the package is 19,624 bytes over, as 1.0.2 was 13 KB over. The
+  _Packages_ page is left open on its drop area and Explorer is open with the file selected.
+  Trimming the package to fit would mean submitting something other than what was tested.
+- **The reviewers' steps were saved before the package**, against yesterday's own note to save
+  them in the same sitting and not before. With 1.0.2 certified and live, nobody is reading them
+  against 1.0.2. The other order has the worse failure: a 1.0.3 package submitted with 1.0.2's
+  steps. If 1.0.3 is not submitted after all, the 1.0.2 text goes back.
+
+### Notes
+
+- **Still to do, in order**: the publisher drags the file in; check it validates as 1.0.3.0 and
+  that 1.0.2.0 leaves the list; look at _Submission options_ for the `runFullTrust` field, which
+  before the new package was not on the page at all, and for 1.0.2 appeared empty only after the
+  upload; then **Submit for certification** on the publisher's word.
+- **The reviewers depend on one thing that cannot be checked from here**: the app password in
+  the second Credentials row. Its value is masked, and trying it is the publisher's to do. If
+  any app password on the test account was deleted since 2026-11-25, make sure it was not that
+  one.

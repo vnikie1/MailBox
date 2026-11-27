@@ -70,13 +70,26 @@ three months without a submission. Submit before **25 November 2026**, or re-res
 
 | | |
 | --- | --- |
-| File | `src-tauri/target/msix/Halcyon_1.0.3.0_x64.msix` (10,505,384 bytes, built 2026-11-26 with the picture guides in it, **not yet submitted**). Before it: 1.0.2.0 (10,498,915 bytes, submission 4 on 2026-11-25, live in the Store by 2026-11-26), 1.0.1.0 and 1.0.0.0. All **unsigned**, which is what the Store wants: Microsoft signs it on ingestion |
+| File | `src-tauri/target/msix/Halcyon_1.0.3.0_x64.msix` (10,505,384 bytes, built 2026-11-26 with the picture guides in it; **submission 5 was drafted for it on 2026-11-27 and is not yet submitted**, see below). Before it: 1.0.2.0 (10,498,915 bytes, submission 4 on 2026-11-25, live in the Store by 2026-11-26), 1.0.1.0 and 1.0.0.0. All **unsigned**, which is what the Store wants: Microsoft signs it on ingestion |
 | Built by | `powershell -ExecutionPolicy Bypass -File tools/make-msix.ps1` (updater compiled out, checked in the binary) |
 | Identity | `Unikie1.HalcyonMail` · `CN=AFB09E9D-38C1-4779-9510-AF7E1F2C78F4` · `Unikie1` · `1.0.3.0` · x64 |
 | Minimum OS | Windows 11 (10.0.22000.0) |
 
 Every later submission needs a higher version: bump `version` in `src-tauri/tauri.conf.json` and
 rebuild. `make-msix.ps1` reads it from there.
+
+**Submission 5, drafted 2026-11-27 for 1.0.3.0.** What is in the draft, and what is not:
+
+- **Saved:** the 1.0.3 release notes (§5, 514 characters) and the reviewers' steps for 1.0.3 (§6,
+  1,800 characters), each read back after a reload and matched to this file by hash. Both
+  Credentials rows are there.
+- **Not in it yet: the package.** A new draft starts with the last one's, `Halcyon_1.0.2.0_x64.msix`.
+  The publisher drags the 1.0.3 file onto the _Packages_ page: it is 19,624 bytes over the 10 MiB
+  that the browser extension driving Partner Center can upload, as 1.0.2 was 13 KB over.
+- **To look at once the package is in:** that it validates as 1.0.3.0 x64 and 1.0.2.0 leaves the
+  list, and _Submission options_. Before the new package that page showed no `runFullTrust` field
+  at all and read _Unchanged_; for 1.0.2 the field appeared, empty, only after the upload (§6).
+- Then **Submit for certification**, on the publisher's word.
 
 `make-msix.ps1` also reads back the manifest it is about to pack, and stops if `MinVersion` is not
 what the source says or is at or below the Store's floor of 10.0.17134.0. Until 2026-10-02 it
@@ -186,7 +199,8 @@ Passwords and sign-in tokens are kept in Windows Credential Manager, never in a 
 ### What's new in this version
 
 Blank for 1.0.0.0, as the form says for a product's first submission. From 1.0.1 on, it is the
-release notes. For 1.0.3.0 (built 2026-11-26, not yet submitted), the Google sign-in explained:
+release notes. For 1.0.3.0 (built 2026-11-26; saved in the draft of submission 5 on 2026-11-27),
+the Google sign-in explained:
 
 ```text
 Version 1.0.3 makes adding a Gmail account easier to get right.
@@ -371,6 +385,12 @@ for the whole product, not one per submission, and reviewers read it against whi
 they have. So save the text below in the same sitting as the 1.0.3 package, not before. (1.0.2
 passed certification and was live by 2026-11-26, so nothing is in review on the text above.) The
 Credentials rows stay as they are.
+
+**Saved on 2026-11-27**, when submission 5 was drafted, and a little ahead of the package, which
+the publisher drags in. That order was chosen over the other: with nothing in review, nobody reads
+the new steps against 1.0.2, while a 1.0.3 package submitted with the old steps would send a
+reviewer looking for a button on the wrong page. If 1.0.3 is not submitted after all, put the
+1.0.2 text above back.
 
 ```text
 Halcyon is an email client, so testing it needs a mailbox. Please use the Gmail test account in the Credentials section of this page, created for certification. The section holds its address and an app password.
