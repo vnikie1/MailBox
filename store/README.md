@@ -70,7 +70,7 @@ three months without a submission. Submit before **25 November 2026**, or re-res
 
 | | |
 | --- | --- |
-| File | `src-tauri/target/msix/Halcyon_1.0.3.0_x64.msix` (10,505,384 bytes, built 2026-11-26 with the picture guides in it; **submission 5 was drafted for it on 2026-11-27 and is not yet submitted**, see below). Before it: 1.0.2.0 (10,498,915 bytes, submission 4 on 2026-11-25, live in the Store by 2026-11-26), 1.0.1.0 and 1.0.0.0. All **unsigned**, which is what the Store wants: Microsoft signs it on ingestion |
+| File | `src-tauri/target/msix/Halcyon_1.0.3.0_x64.msix` (10,505,384 bytes, built 2026-11-26 with the picture guides in it; **submission 5, sent for certification on 2026-11-27**, see below). Before it: 1.0.2.0 (10,498,915 bytes, submission 4 on 2026-11-25, live in the Store by 2026-11-26), 1.0.1.0 and 1.0.0.0. All **unsigned**, which is what the Store wants: Microsoft signs it on ingestion |
 | Built by | `powershell -ExecutionPolicy Bypass -File tools/make-msix.ps1` (updater compiled out, checked in the binary) |
 | Identity | `Unikie1.HalcyonMail` · `CN=AFB09E9D-38C1-4779-9510-AF7E1F2C78F4` · `Unikie1` · `1.0.3.0` · x64 |
 | Minimum OS | Windows 11 (10.0.22000.0) |
@@ -78,7 +78,7 @@ three months without a submission. Submit before **25 November 2026**, or re-res
 Every later submission needs a higher version: bump `version` in `src-tauri/tauri.conf.json` and
 rebuild. `make-msix.ps1` reads it from there.
 
-**Submission 5, drafted 2026-11-27 for 1.0.3.0.** What is in the draft, and what is not:
+**Submission 5, drafted and submitted on 2026-11-27 for 1.0.3.0.** What went into it:
 
 - **The texts:** the 1.0.3 release notes (§5, 514 characters) and the reviewers' steps for 1.0.3
   (§6, 1,800 characters), each read back after a reload and matched to this file by hash. Both
@@ -95,7 +95,10 @@ rebuild. `make-msix.ps1` reads it from there.
   matched to §6 by hash, and the page reads _Unchanged_. It is only on the page once a package
   that asks for the capability is in the draft: before the upload there was no field at all.
   Publishing is set to go out as soon as it passes.
-- **Ready on 2026-11-27 and not submitted.** **Submit for certification** is the publisher's word.
+- **Submitted for certification on 2026-11-27 at 10:28 local time (04:58 UTC)**, on the
+  publisher's word. The overview read _Update in certification_, at _Pre-processing_, with
+  1.0.2.0 (submission 4) still the one in the Store until this passes. Partner Center gives a few
+  hours as usual and up to three business days.
 
 `make-msix.ps1` also reads back the manifest it is about to pack, and stops if `MinVersion` is not
 what the source says or is at or below the Store's floor of 10.0.17134.0. Until 2026-10-02 it
@@ -395,7 +398,8 @@ Credentials rows stay as they are.
 **Saved on 2026-11-27**, when submission 5 was drafted, and a little ahead of the package, which
 the publisher drags in. That order was chosen over the other: with nothing in review, nobody reads
 the new steps against 1.0.2, while a 1.0.3 package submitted with the old steps would send a
-reviewer looking for a button on the wrong page. If 1.0.3 is not submitted after all, put the
+reviewer looking for a button on the wrong page. 1.0.3 was submitted the same morning, so the
+text and the package in review agree. If 1.0.3 is ever withdrawn and 1.0.2 resubmitted, put the
 1.0.2 text above back.
 
 ```text

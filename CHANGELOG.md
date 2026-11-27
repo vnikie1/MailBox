@@ -11240,3 +11240,31 @@ is the button, which waits for their word.
 - The `runFullTrust` field is on _Submission options_ only when a package that asks for the
   capability is in the draft. That is why it was missing before the upload, and it is not a sign
   that the text was lost.
+
+## 2026-11-27 — Halcyon Mail 1.0.3 submitted to the Store
+
+Asked: _"submit"_.
+
+### Changed
+
+- **Submission 5 was sent for certification at 10:28 local time (04:58 UTC).** The overview reads
+  _Update in certification_ and the tracker stands at _Pre-processing_, the step after
+  _Submission_. It publishes by itself when it passes. Partner Center says a few hours as usual
+  and up to three business days.
+- 1.0.2.0, submission 4, stays in the Store until then.
+- `store/README.md` records the submission.
+
+### Notes
+
+- **What the reviewers have**: the 1.0.3 package, the 1.0.3 steps, and the two Credentials rows.
+  The app password in the second row is the one thing nobody checked today, because its value is
+  masked and typing it is the publisher's to do. If certification fails on "could not sign in",
+  look there first.
+- **Do not turn off 2-Step Verification on the test account, or delete its app passwords, while
+  this is in review.** Either locks the reviewers out.
+- Microsoft's survey about the update experience came up after the button and was closed
+  unanswered. An opinion sent in the publisher's name is the publisher's to send.
+- **Still local**: `main` is ahead of `origin` by the commits since 1.0.2, unpushed, as the
+  publisher has not asked for a push.
+- **Next look**: whether it passed. On a pass, the Store listing shows 1.0.3 and the site's
+  `gmail.html`, which already describes 1.0.3, is true for everyone.
