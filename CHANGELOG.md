@@ -11138,3 +11138,19 @@ the google signin too. and test run the run think as a fresh setup"_.
   this.
 - 1.0.3 is ready to submit when the user says. The package is dragged in by hand, and the
   reviewers' steps are saved in the same sitting.
+
+## 2026-11-27 — A second message from TAC Security, which asks for nothing
+
+Asked: _"got a mail from tac security please check"_.
+
+### Notes
+
+- **The message is an internal copy, not a reply.** On 2026-11-26 at 11:36 UTC TAC's support
+  desk (`casasupport@`) answered the enquiry thread with one line, `++ @Google CASA`, above our
+  own text of 2026-11-24: it adds their Google CASA mailbox to the thread. That mailbox had
+  already answered on 2026-11-25, with the prices recorded under 2026-11-26. Nothing new is
+  said and nothing is asked.
+- **No reply was sent.** The assessment was declined on 2026-11-26 and that stands. TAC is
+  owed no answer; a line saying we are not going ahead would be a courtesy, and is the user's
+  to ask for.
+- Nothing newer from Google about the verification request was in the inbox.
