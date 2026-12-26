@@ -42,6 +42,7 @@ fn main() {
     // installed exe. Rerunning here also recompiles the crate, which is what brings
     // `generate_context!`'s copy — the window icon — up to date with it.
     println!("cargo:rerun-if-changed=icons/icon.ico");
+    println!("cargo:rerun-if-changed=icons/dev/icon.ico");
 
     // The embedded Win32 manifest. Supplied rather than left to the default, because the
     // default carries no DPI awareness and no execution level — see halcyon.exe.manifest for

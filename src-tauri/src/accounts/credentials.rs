@@ -19,11 +19,7 @@
 
 use keyring::Entry;
 
-/// The Credential Manager service name every entry is filed under.
-///
-/// Windows shows this in Credential Manager, so it is the product name rather than
-/// something internal — a user auditing their credentials should recognise it.
-const SERVICE: &str = "Halcyon Mail";
+use crate::identity::CREDENTIAL_SERVICE;
 
 #[derive(Debug, thiserror::Error)]
 pub enum CredentialError {
@@ -106,7 +102,7 @@ pub fn reference_for(email: &str) -> String {
 fn entry(reference: &str, kind: Kind) -> Result<Entry, CredentialError> {
     let user = format!("{reference}:{}", kind.suffix());
 
-    Entry::new(SERVICE, &user).map_err(|source| CredentialError::Store {
+    Entry::new(CREDENTIAL_SERVICE, &user).map_err(|source| CredentialError::Store {
         reference: reference.to_string(),
         source,
     })
@@ -133,7 +129,7 @@ const MAX_PARTS: usize = 32;
 fn part_entry(reference: &str, kind: Kind, index: usize) -> Result<Entry, CredentialError> {
     let user = format!("{reference}:{}#{index}", kind.suffix());
 
-    Entry::new(SERVICE, &user).map_err(|source| CredentialError::Store {
+    Entry::new(CREDENTIAL_SERVICE, &user).map_err(|source| CredentialError::Store {
         reference: reference.to_string(),
         source,
     })

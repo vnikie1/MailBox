@@ -11547,3 +11547,53 @@ the publisher's Chrome.
 - The listing still says _"made to feel like the Mail app on a Mac"_ and _"a three-pane layout modelled
   on the Mail app on a Mac"_. True of how it works; less so of how it looks.
 - **Next**: whether it passed; then the site's two pictures. `main` is not pushed.
+
+## 2026-12-26 — Halcyon Dev, a second copy to test and use beside the Store's
+
+Asked: _"push main to GitHub and also install the dev build of halcyon on this pc too for me to test
+and use. make a different icon as it has the production halcyon app too"_.
+
+### Added
+
+- **Halcyon Dev**, built by `tools/build-dev-app.ps1` as an installer. The same source and the same
+  optimised build, with `--features dev-app` and `tauri.devapp.conf.json` over the usual config.
+- **An icon of its own**: the brand's envelope on violet, with a DEV band from 64px up. Made by
+  `tools/build-dev-icons.cjs` from the drawn sizes, into `src-tauri/icons/dev`. The app's own icons
+  are not touched.
+- **`src-tauri/src/identity.rs`**: the name, the identifier and the Credential Manager service, in one
+  place. They were written out in five files.
+
+### Changed
+
+- **Why not only another icon.** A second copy under the same identifier would open the same database
+  from another version of the code, share its passwords (removing an account in one would take the
+  password from the other), and not start while the first was running. So Halcyon Dev has its own mail
+  store, credentials, window position, toasts and lock.
+- It leaves `mailto:` links and `.eml` files to the app that has them, and has no updater.
+- Settings → Updates says which copy it is, instead of saying it came from the Store.
+- Nothing changes for Halcyon itself: its three names are what they were, and a test holds them to
+  the config it is bundled with.
+- `main` was pushed to GitHub, up to _1.0.4 submitted_, after its five commits were searched for
+  addresses, names, passwords and keys. None were found.
+
+### Verified
+
+- Installed and opened from its Start menu shortcut on this PC. Its own lock held and the real app's
+  not; its own data folder made; the real mail store not written to; no errors in its log; the
+  `mailto:` and `.eml` choices the same before and after. The Store's 1.0.3 is still installed.
+- **Not checked**: an account in it, and a toast from it. It starts empty, and signing in is for the
+  person whose account it is.
+
+- The full gate, and the core's tests and clippy again as Halcyon Dev.
+
+### Removed
+
+- The toast test that compared its app ID with `tauri.conf.json`. It failed for Halcyon Dev, whose
+  config is another file. `identity`'s test makes the same comparison against the right one of the two.
+
+### Notes
+
+- It takes the version of the app it is built from, so today it says 1.0.4, which the Store has not
+  passed yet.
+- This PC also still has **Halcyon 1.0.0** from the old installer, with its own shortcut under the
+  same name and icon as the Store's. Left as it was.

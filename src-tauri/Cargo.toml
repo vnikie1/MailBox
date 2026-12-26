@@ -241,6 +241,11 @@ default = ["self-update"]
 self-update = ["dep:tauri-plugin-updater"]
 store = []
 
+# Halcyon Dev: the same app under another name, with its own mail store, credentials and icon, to
+# be installed beside the real one. See src/identity.rs and tools/build-dev-app.ps1. Never with
+# `store`, and built without `self-update`, which would replace it with the released app.
+dev-app = []
+
 # The tools in src/bin/. Off by default so a release build does not produce them, and
 # therefore cannot ship them -- see the note on autobins above.
 devtools = []

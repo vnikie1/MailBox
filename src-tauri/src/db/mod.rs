@@ -88,7 +88,7 @@ pub fn default_path() -> PathBuf {
         .map(PathBuf::from)
         .unwrap_or_else(std::env::temp_dir);
 
-    base.join("com.uniki.halcyon").join("halcyon.db")
+    base.join(crate::identity::ID).join("halcyon.db")
 }
 
 /// PRAGMAs every connection needs, reader or writer. docs/03 §3.

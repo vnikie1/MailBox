@@ -1,0 +1,52 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Halcyon Dev",
+  "mainBinaryName": "halcyon-dev",
+  "identifier": "com.uniki.halcyon.dev",
+  "build": {
+    "beforeBuildCommand": "npm run build -- --mode devapp"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "Halcyon Dev",
+        "dragDropEnabled": false,
+        "width": 1400,
+        "height": 900,
+        "minWidth": 680,
+        "minHeight": 480,
+        "center": true,
+        "decorations": true,
+        "transparent": true,
+        "visible": false,
+        "shadow": true,
+        "theme": null
+      }
+    ]
+  },
+  "bundle": {
+    "icon": [
+      "icons/dev/32x32.png",
+      "icons/dev/128x128.png",
+      "icons/dev/128x128@2x.png",
+      "icons/dev/icon.ico"
+    ],
+    "shortDescription": "The development build of Halcyon",
+    "fileAssociations": [],
+    "createUpdaterArtifacts": false,
+    "windows": {
+      "nsis": {
+        "installerIcon": "icons/dev/icon.ico",
+        "uninstallerIcon": "icons/dev/icon.ico"
+      }
+    }
+  },
+  "plugins": {
+    "deep-link": {
+      "desktop": {
+        "schemes": []
+      }
+    }
+  }
+}

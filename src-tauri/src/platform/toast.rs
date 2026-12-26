@@ -37,12 +37,9 @@ use serde::Serialize;
 use tauri::{AppHandle, Manager};
 use tauri_winrt_notification::{Sound, Toast};
 
-/// The AUMID the installer build is registered under.
-///
-/// Must match the identifier in `tauri.conf.json`, because that is what the installer will use
-/// when it writes the Start Menu shortcut. If these ever disagree, toasts stop appearing in
-/// release builds and nowhere else — which is the hardest kind of bug to notice.
-const APP_ID: &str = "com.uniki.halcyon";
+/// The AUMID the installer build is registered under: the identifier in its Tauri config, which is
+/// what the installer writes on the Start Menu shortcut. `identity`'s tests hold the two together.
+const APP_ID: &str = crate::identity::ID;
 
 /// The AUMID toasts are addressed to: the package's own when this is the Store build.
 ///
@@ -205,7 +202,7 @@ pub fn show_summary(
 
     Toast::new(app_id())
         .title(&format!("{count} new messages"))
-        .text1("Halcyon")
+        .text1(crate::identity::NAME)
         .sound(if sound { Some(Sound::Mail) } else { None })
         .on_activated(move |_| {
             // No message to open, so this brings the app forward and lets the user look.
@@ -268,16 +265,5 @@ mod tests {
     fn an_unpackaged_build_addresses_toasts_to_the_installers_app_id() {
         // H22's other half: only the Store package may use its own. The test runner has none.
         assert_eq!(app_id(), APP_ID);
-    }
-
-    #[test]
-    fn the_app_id_matches_the_bundle_identifier() {
-        // These have to agree or toasts vanish in release builds only. Asserted here so the
-        // disagreement is a failing test rather than a silent absence months later.
-        let config = include_str!("../../tauri.conf.json");
-        assert!(
-            config.contains(&format!("\"identifier\": \"{APP_ID}\"")),
-            "tauri.conf.json identifier does not match toast::APP_ID ({APP_ID})"
-        );
     }
 }

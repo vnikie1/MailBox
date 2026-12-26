@@ -81,6 +81,10 @@ npm run verify       # the full gate: format, lint, types, unit, e2e, rust, clip
 app:dev` is running, because the running app holds the binary that `cargo test` needs to
 relink.
 
+To use a build beside the installed app, `tools/build-dev-app.ps1` makes an installer for **Halcyon
+Dev**: a violet icon, and its own mail store, passwords and settings, under
+`com.uniki.halcyon.dev`. The two share nothing and can both run.
+
 **Stack:** Tauri 2, a Rust core, React 19 and TypeScript. No CSS framework and no component
 library — the interface is hand-written CSS Modules over a three-tier token layer. The UI only
 ever reads and writes the local database; the Rust core owns every byte that touches a network.

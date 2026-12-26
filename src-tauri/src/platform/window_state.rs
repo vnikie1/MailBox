@@ -173,7 +173,7 @@ pub fn default_state_path() -> PathBuf {
         .map(PathBuf::from)
         .unwrap_or_else(std::env::temp_dir);
 
-    state_path(&base.join("com.uniki.halcyon"))
+    state_path(&base.join(crate::identity::ID))
 }
 
 /// Whether the user's own desktop is the one receiving input.

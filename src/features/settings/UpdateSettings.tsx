@@ -132,7 +132,9 @@ export function UpdateSettings() {
         {status !== null && !status.supported ? (
           <Field label="Updates">
             <p className={styles.hint}>
-              This copy came from the Microsoft Store, which installs updates for you.
+              {import.meta.env.MODE === 'devapp'
+                ? 'This is Halcyon Dev, built on this computer. It keeps its own mail and settings, and changes when it is built and installed again.'
+                : 'This copy came from the Microsoft Store, which installs updates for you.'}
             </p>
           </Field>
         ) : (

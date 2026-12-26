@@ -21,6 +21,21 @@ use tauri::tray::{TrayIcon, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Manager};
 
 use crate::db::{Db, DbError};
+use crate::identity::NAME;
+
+/// One of the drawn sizes, in the colours of the app this build is. See `crate::identity`.
+#[cfg(not(feature = "dev-app"))]
+macro_rules! drawn {
+    ($size:literal) => {
+        include_bytes!(concat!("../../icons/tray/halcyon-", $size, ".png"))
+    };
+}
+#[cfg(feature = "dev-app")]
+macro_rules! drawn {
+    ($size:literal) => {
+        include_bytes!(concat!("../../icons/dev/tray/halcyon-", $size, ".png"))
+    };
+}
 
 /// The brand's hand-drawn small icons, smallest first. `npm run icon` copies them here.
 ///
@@ -29,12 +44,12 @@ use crate::db::{Db, DbError};
 /// and shrunk to 16 its envelope thins to a hairline: the brand draws the stroke at 8% of the
 /// width at 256px but 12% at 16px for exactly that reason. So the tray carries its own set.
 const TRAY_ICONS: [(u32, &[u8]); 6] = [
-    (16, include_bytes!("../../icons/tray/halcyon-16.png")),
-    (20, include_bytes!("../../icons/tray/halcyon-20.png")),
-    (24, include_bytes!("../../icons/tray/halcyon-24.png")),
-    (32, include_bytes!("../../icons/tray/halcyon-32.png")),
-    (40, include_bytes!("../../icons/tray/halcyon-40.png")),
-    (48, include_bytes!("../../icons/tray/halcyon-48.png")),
+    (16, drawn!("16")),
+    (20, drawn!("20")),
+    (24, drawn!("24")),
+    (32, drawn!("32")),
+    (40, drawn!("40")),
+    (48, drawn!("48")),
 ];
 
 /// The drawn icon for a display scale: the smallest that is at least the size Windows will show,
@@ -86,7 +101,7 @@ fn now() -> i64 {
 
 /// Builds the tray icon and its menu.
 pub fn install(app: &AppHandle) -> Result<TrayIcon, Box<dyn std::error::Error>> {
-    let open = MenuItem::with_id(app, "open", "Open Halcyon", true, None::<&str>)?;
+    let open = MenuItem::with_id(app, "open", format!("Open {NAME}"), true, None::<&str>)?;
     let compose = MenuItem::with_id(app, "compose", "New Message", true, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
 
@@ -105,7 +120,7 @@ pub fn install(app: &AppHandle) -> Result<TrayIcon, Box<dyn std::error::Error>> 
 
     let tray = TrayIconBuilder::with_id("halcyon")
         .icon(icon)
-        .tooltip("Halcyon")
+        .tooltip(NAME)
         .menu(&menu)
         // The menu belongs on right-click, which is the Windows convention. Showing it on left
         // click as well would mean a single click never just opens the app.
@@ -253,9 +268,9 @@ pub async fn refresh(app: &AppHandle) {
 
     if let Some(tray) = app.tray_by_id("halcyon") {
         let tooltip = match count {
-            0 => "Halcyon".to_string(),
-            1 => "Halcyon — 1 unread".to_string(),
-            many => format!("Halcyon — {many} unread"),
+            0 => NAME.to_string(),
+            1 => format!("{NAME} — 1 unread"),
+            many => format!("{NAME} — {many} unread"),
         };
 
         let _ = tray.set_tooltip(Some(&tooltip));

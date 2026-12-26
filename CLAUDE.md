@@ -86,6 +86,10 @@ errors is a definition-of-done item, not a preference.
   `target\debug\halcyon.exe`, so `cargo test` cannot relink it and reports "Access is denied
   (os error 5)" with exit 101. It looks like a compile failure and is a file lock. Stop the
   app first.
+- **Never write the app's name, identifier or credential service out in Rust.** They come from
+  `src-tauri/src/identity.rs`, because there are two apps: Halcyon, and **Halcyon Dev**
+  (`--features dev-app`, `tools/build-dev-app.ps1`), installed beside it. A name written out by
+  hand is how the dev copy would end up in the real one's mail or passwords.
 - **`assets/reference/` is empty.** Any claim of pixel fidelity is unverifiable until real
   macOS Mail screenshots are in it. Do not assert "matches Mail" without them.
 
