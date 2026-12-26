@@ -15,8 +15,11 @@
  *   before, and its `browser.close()` closed the app mid-run.
  * - The one per-user file an environment variable cannot move is the window state in `%APPDATA%`.
  *   It is copied aside first and put back afterwards, whatever happens in between.
- * - Captured from the screen (`shoot-window.ps1`), not from the page, so the shots carry the real
- *   Windows frame and the Mica material behind the sidebar.
+ * - Drawn by Windows from the window itself (`print-window.ps1`), not photographed off the screen.
+ *   A photograph can be no larger than the screen and shows whatever else is on top of it, and on
+ *   2026-12-26 that was a 2560-wide laptop with another app's panel pinned over the corner.
+ * - The compose shot is two such pictures, the reply laid over the main window as it opens: a
+ *   window can only be drawn by itself.
  *
  * ## Before running
  *
@@ -50,15 +53,18 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 const CTRL = 2
 
 /**
- * Transparency for the light shots: opaque, the app's own Reduce Transparency setting.
+ * Opaque, the app's own Reduce Transparency setting, in both themes.
  *
- * The window's material follows the Windows theme, not the app's. On the machine these were first
- * taken on, Windows is set to dark, and the light theme's sidebar sat on dark Mica and came out a
- * dull mid-grey (#AEB1B9) that no light-mode user would ever see. Opaque surfaces give the light
- * theme as a light-mode machine shows it, without changing anybody's Windows theme to get it.
- * `HALCYON_SHOTS_LIGHT_TRANSPARENCY=system` restores the material, for a machine set to light.
+ * The material is a tint of whoever's wallpaper these are taken over, which is not something to
+ * publish as the app's colour, and Windows has none to draw beyond the edge of the screen.
  */
-const LIGHT_TRANSPARENCY = process.env.HALCYON_SHOTS_LIGHT_TRANSPARENCY ?? 'reduce'
+const TRANSPARENCY = 'reduce'
+
+/** The shots, and how many of their pixels make one of the app's. 1600 x 900 of app, at 200%. */
+const SHOT = { width: 3200, height: 1800, scale: 2 }
+
+/** Where the reply lies over the main window in the compose shot, and its size. */
+const REPLY = { x: 1560, y: 400, width: 1520, height: 1240 }
 
 /**
  * Moves the real pointer to the bottom-right corner of the screen. The protocol's mouse is a
@@ -219,8 +225,13 @@ const button = (label) => `document.querySelector('button[aria-label=${JSON.stri
  * the one place the screenshots choose something for them, and it is the colour the app is
  * modelled on.
  */
-async function display(page, theme, transparency = 'system') {
-  const value = JSON.stringify({ theme, density: 'default', transparency, accent: 'blue' })
+async function display(page, theme) {
+  const value = JSON.stringify({
+    theme,
+    density: 'default',
+    transparency: TRANSPARENCY,
+    accent: 'blue',
+  })
   await page.eval(`(async () => {
     await window.__TAURI_INTERNALS__.invoke('display_preferences_set', { value: ${JSON.stringify(value)} })
     localStorage.setItem('halcyon.settings.display', JSON.stringify({ state: ${value}, version: 0 }))
@@ -247,19 +258,47 @@ async function open(page, rowExpression, what) {
   await sleep(400)
 }
 
-/**
- * The window's client area, without Windows' caption strip. The caption follows the Windows theme
- * and not the app's, so on a machine set to dark the light shots would carry a dark bar across
- * the top; without it, light and dark match.
- */
-function shoot(name, { noActivate = false } = {}) {
-  const file = path.join(out, `${name}.png`)
+function print(processId, file, options) {
   const args = ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File']
-  args.push(path.join(root, 'tools', 'shoot-window.ps1'), '-Out', file, '-Title', 'Halcyon')
-  args.push('-ClientOnly')
-  if (noActivate) args.push('-NoActivate')
-  const said = execFileSync('powershell.exe', args, { encoding: 'utf8' }).trim()
-  console.log(`  ${said}`)
+  args.push(path.join(root, 'tools', 'print-window.ps1'))
+  args.push('-ProcessId', String(processId), '-Out', file, ...options)
+  console.log(`  ${execFileSync('powershell.exe', args, { encoding: 'utf8' }).trim()}`)
+}
+
+/** The main window's client area, without the caption strip, which says only "Halcyon". */
+function shoot(processId, name) {
+  const file = path.join(out, `${name}.png`)
+  const size = ['-Width', String(SHOT.width), '-Height', String(SHOT.height)]
+  print(processId, file, ['-Title', 'Halcyon', '-ClientOnly', ...size])
+  return file
+}
+
+/**
+ * The reply over the main window: both pictures of the real windows, put together in a browser
+ * with the corners and the shadow Windows gives a window, neither of which is part of one.
+ */
+async function shootReply(processId, name) {
+  const file = shoot(processId, name)
+  const reply = path.join(scratch, 'reply.png')
+  const size = ['-Width', String(REPLY.width), '-Height', String(REPLY.height)]
+  print(processId, reply, ['-NotTitle', 'Halcyon', ...size])
+
+  const image = (from) => `data:image/png;base64,${fs.readFileSync(from).toString('base64')}`
+  const { chromium } = require('playwright')
+  const browser = await chromium.launch()
+  try {
+    const sheet = await browser.newPage({ viewport: { width: SHOT.width, height: SHOT.height } })
+    await sheet.setContent(`<style>
+        body { margin: 0; width: ${String(SHOT.width)}px; height: ${String(SHOT.height)}px; overflow: hidden }
+        img { position: absolute; display: block }
+        .reply { left: ${String(REPLY.x)}px; top: ${String(REPLY.y)}px; border-radius: 16px;
+          box-shadow: 0 0 0 1px rgb(255 255 255 / 14%), 0 48px 120px rgb(0 0 0 / 60%), 0 8px 24px rgb(0 0 0 / 40%) }
+      </style><img src="${image(file)}"><img class="reply" src="${image(reply)}">`)
+    await sheet.waitForFunction(() => [...document.images].every((each) => each.complete))
+    await sheet.screenshot({ path: file })
+  } finally {
+    await browser.close()
+  }
 }
 
 // ------------------------------------------------------------------ the run
@@ -272,12 +311,12 @@ function running() {
 }
 
 /**
- * Where the window opens, in physical pixels. The saved size is the client area, which is what
- * `shoot` captures, so the shots come out at exactly 3200 x 1800 -- 16:9, the Store's own
- * proportion, and inside its 3840 x 2160 ceiling.
+ * Where the window opens, in physical pixels. `shoot` sizes it again: Windows may not open one
+ * larger than the screen. 3200 x 1800 is 16:9, the Store's own proportion, and inside its
+ * 3840 x 2160 ceiling.
  */
 function windowState() {
-  const main = { x: 48, y: 40, width: 3200, height: 1800 }
+  const main = { x: 48, y: 40, width: SHOT.width, height: SHOT.height }
   const entry = (place) => ({
     ...place,
     prev_x: place.x,
@@ -290,8 +329,7 @@ function windowState() {
 
   return {
     main: entry(main),
-    // Over the lower right of the main window, so the compose shot shows both.
-    'compose-1': entry({ x: main.x + 1560, y: main.y + 400, width: 1520, height: 1240 }),
+    'compose-1': entry({ x: 120, y: 120, width: REPLY.width, height: REPLY.height }),
   }
 }
 
@@ -343,7 +381,7 @@ async function main() {
         ...process.env,
         LOCALAPPDATA: local,
         WEBVIEW2_USER_DATA_FOLDER: path.join(scratch, 'webview'),
-        WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${String(PORT)}`,
+        WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${String(PORT)} --force-device-scale-factor=${String(SHOT.scale)}`,
       },
       stdio: 'ignore',
     })
@@ -358,28 +396,28 @@ async function main() {
     // Light first and compose last. A compose window stays open across a reload, so anything
     // after it would be shot with a half-written reply floating over it.
     console.log('light')
-    await display(page, 'light', LIGHT_TRANSPARENCY)
+    await display(page, 'light')
     await page.click(mailbox('All Inboxes'), 'All Inboxes')
     await sleep(800)
     await open(page, row(0), 'the newest message')
-    shoot('02-conversation-light')
+    shoot(app.pid, '02-conversation-light')
 
     await page.click(`document.querySelector('input[placeholder="Search"]')`, 'the search field')
     await page.send('Input.insertText', { text: 'Lisbon' })
     await page.press('Enter', 'Enter', 13)
     await sleep(1500)
     await open(page, rowFrom('Northwind Air'), 'the booking')
-    shoot('05-search-light')
+    shoot(app.pid, '05-search-light')
 
     console.log('dark')
     await display(page, 'dark')
     await page.click(mailbox('All Inboxes'), 'All Inboxes')
     await sleep(800)
     await open(page, row(0), 'the newest message')
-    shoot('01-conversation-dark')
+    shoot(app.pid, '01-conversation-dark')
 
     await open(page, rowFrom('The Weekly Brief'), 'the newsletter')
-    shoot('03-newsletter-dark')
+    shoot(app.pid, '03-newsletter-dark')
 
     console.log('compose')
     await open(page, row(0), 'the newest message')
@@ -399,7 +437,7 @@ async function main() {
     await compose.send('Input.insertText', { text: 'Final files to follow before lunch.' })
     await compose.rest()
     await sleep(800)
-    shoot('04-compose-dark', { noActivate: true })
+    await shootReply(app.pid, '04-compose-dark')
 
     compose.close()
     page.close()

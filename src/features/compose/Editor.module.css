@@ -31,6 +31,12 @@
   outline: none;
 }
 
+/* The ring is a shadow, so removing the outline is only half of not having one: a line of it showed
+ * along the top of the message, between it and the format bar. */
+.content:focus-visible {
+  box-shadow: none;
+}
+
 .paragraph {
   margin: 0 0 var(--compose-paragraph-gap);
 }

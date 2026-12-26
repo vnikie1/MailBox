@@ -131,6 +131,7 @@
    * ring, and drawing both would double it. */
   background: var(--fill-selected);
   outline: none;
+  box-shadow: none;
 }
 
 .item[data-open] {

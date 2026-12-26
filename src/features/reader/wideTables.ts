@@ -1,43 +1,68 @@
 /**
- * Gives a table of figures the width it needs, in a box of its own that scrolls.
+ * Keeps the words in a message's tables whole.
  *
  * The frame lets any word break anywhere, which is what keeps one long URL from forcing a whole
  * message sideways. In a table it does harm: a cell that may break anywhere has a least width of
- * one letter, so fourteen columns were always "able" to fit, and a figure came out as `1096.0`
- * over `0`. They were meant to scroll instead — docs/03 §6.7 — and never did, because the class
- * that said so went on the `<table>`, and `overflow` does nothing on a table box.
+ * one letter, so a table was always "able" to fit, and a figure came out as `1096.0` over `0`, or
+ * a status as `upgrade` over `d`. The widest were meant to scroll instead — docs/03 §6.7 — and
+ * never did, because the class that said so went on the `<table>`, and `overflow` does nothing on
+ * a table box.
  *
- * ## Which tables
+ * So every table is tried with its words whole. One that still fits stays that way. One that does
+ * not either gets a box of its own to scroll in, if it is a table of figures, or goes back to
+ * breaking, if it is anything else.
  *
- * Only tables of data. Mail is laid out in tables too, and a layout that may no longer break a
- * long link would grow past the window — so a table with another table or a picture inside it is
- * left alone, and so is one with only a few columns, which has room to spare.
+ * ## What is left alone
+ *
+ * Mail is laid out in tables too, so a table with another table or a picture inside it is not
+ * touched. And nothing done here may make the message wider than it was: a table can sit in a
+ * cell of a layout and push that out instead, where asking whether it fits its own cell says yes.
+ * If the message grew, all of it is undone.
  */
 
-/** Fewer columns than this always have room for a word each. */
+/** From this many columns a table is one of figures, and worth scrolling sideways to read. */
 const DATA_COLUMNS = 5
 
-function isData(table: HTMLTableElement): boolean {
-  if (table.querySelector('table, img') !== null) return false
-
-  // The first few rows settle it, and a message can have a hundred thousand.
+/** The most cells in any of the first few rows, which settle it: there can be 100,000. */
+function columnsOf(table: HTMLTableElement): number {
   const rows = table.querySelectorAll<HTMLTableRowElement>('tr:nth-child(-n + 3)')
-  return Array.from(rows).some((row) => row.cells.length >= DATA_COLUMNS)
+  return Array.from(rows).reduce((most, row) => Math.max(most, row.cells.length), 0)
+}
+
+function fits(table: HTMLTableElement): boolean {
+  return table.scrollWidth <= (table.parentElement?.clientWidth ?? Infinity)
+}
+
+function box(table: HTMLTableElement): void {
+  const scroller = table.ownerDocument.createElement('div')
+  scroller.className = 'halcyon-scroll'
+  table.replaceWith(scroller)
+  scroller.append(table)
+}
+
+function restore(table: HTMLTableElement): void {
+  table.classList.remove('halcyon-data')
+  const parent = table.parentElement
+  if (parent?.classList.contains('halcyon-scroll')) parent.replaceWith(table)
 }
 
 export function fitWideTables(doc: Document): void {
-  for (const table of doc.querySelectorAll('table')) {
-    if (!isData(table)) continue
+  const tables = Array.from(doc.querySelectorAll('table')).filter(
+    (table) => table.querySelector('table, img') === null && columnsOf(table) > 1,
+  )
+  if (tables.length === 0) return
 
-    // Whole words first, and then see whether it still fits. Asked in the other order it always
-    // did, which is the fault described above.
-    table.classList.add('halcyon-data')
-    const room = table.parentElement?.clientWidth ?? doc.documentElement.clientWidth
-    if (table.scrollWidth <= room) continue
+  const page = doc.documentElement
+  const widest = Math.max(page.scrollWidth, page.clientWidth)
 
-    const box = doc.createElement('div')
-    box.className = 'halcyon-scroll'
-    table.replaceWith(box)
-    box.append(table)
+  // All of them at once, then all the reading, then the changes: a newsletter can hold a couple
+  // of hundred tables, and taking them one at a time would lay the message out again for each.
+  for (const table of tables) table.classList.add('halcyon-data')
+
+  for (const table of tables.filter((each) => !fits(each))) {
+    if (columnsOf(table) >= DATA_COLUMNS) box(table)
+    else restore(table)
   }
+
+  if (page.scrollWidth > widest) tables.forEach(restore)
 }

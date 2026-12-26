@@ -622,7 +622,7 @@
   --scrollbar-thumb-size: 7px;
   --scrollbar-thumb-size-hover: 11px;
   --scrollbar-thumb-radius: var(--r-pill);
-  --scrollbar-inset: var(--sp-1);
+  --scrollbar-inset: var(--sp-2); /* 15 less 4 on each side is the 7 above; at 2 it was 11 */
   --scrollbar-fade-delay: 800ms;
 }
 

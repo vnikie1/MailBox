@@ -68,6 +68,27 @@ describe('focus', () => {
   })
 })
 
+describe('a focus ring that is meant to be absent', () => {
+  it('is absent, not only without its outline', () => {
+    // The app's ring is a box-shadow, from one :focus-visible rule in global.css. `outline: none`
+    // is the browser's ring, so a component could claim the exemption, explain it, and still have
+    // a ring: the compose editor had a blue line along its top, the search field had two rings,
+    // and the message list had one round all of it.
+    const claiming = CSS.filter(
+      (file) =>
+        file.endsWith('.module.css') && readFileSync(file, 'utf8').includes('focus-ring-exempt'),
+    )
+    expect(claiming.length).toBeGreaterThan(5)
+
+    for (const file of claiming) {
+      expect(
+        readFileSync(file, 'utf8'),
+        `${file} is exempt from the ring and still draws it`,
+      ).toMatch(/:focus(-visible)?[^{}]*\{[^}]*box-shadow:/)
+    }
+  })
+})
+
 describe('text scaling', () => {
   it('sizes type from tokens rather than fixed pixels', () => {
     // Windows' text-size setting scales rem. A font-size in px ignores it, so a user at 200%

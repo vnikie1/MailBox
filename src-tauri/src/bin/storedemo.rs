@@ -705,6 +705,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         import::finish(&tx, account_id, &ids)?;
     }
 
+    // The importer writes this store, and to it a folder called Inbox is only a folder: an archive's
+    // old unread mail must not count as new (L40). These two accounts stand for real ones, so theirs
+    // are inboxes. Without this All Inboxes was empty and Inbox was filed among the folders.
+    tx.execute(
+        "UPDATE mailbox SET role = 'inbox' WHERE display_name = 'Inbox'",
+        [],
+    )?;
+
     // Jonas is the client the conversation is with; a VIP shows how the list marks one.
     tx.execute(
         "INSERT INTO vip (address, added_at) VALUES (?1, ?2)",

@@ -85,7 +85,9 @@
 .sticky {
   position: absolute;
   top: 0;
-  right: 0;
+
+  /* Clear of the scroll bar, whose top end it used to cover. */
+  right: var(--scrollbar-gutter);
   left: 0;
   z-index: var(--z-raised);
   display: flex;

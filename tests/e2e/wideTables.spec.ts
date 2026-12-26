@@ -75,6 +75,20 @@ test('a table that fits is not put in a box', async ({ page }) => {
   expect(await fitted(page, figures(5))).toMatchObject({ lines: 1, boxed: false })
 })
 
+test('a short word is not broken in a table of a few columns', async ({ page }) => {
+  // From a real report: the last column's word fitted easily, and was split all the same, because
+  // the column beside it had a long one and nothing said a word had a least width.
+  const cells = ['upgraded', 'ghcr.io/example/immich-machine-learning:release', '73915f07e1']
+  const table = `<table width="100%"><tr>${cells.map((c) => `<td style="padding:14px">${c}</td>`).join('')}</tr></table>`
+  expect(await fitted(page, table)).toMatchObject({ lines: 1, boxed: false, page: 600 })
+})
+
+test('a wide table inside a layout never makes the message wider', async ({ page }) => {
+  // It fits its own cell, because the cell grows with it. The message is what must not.
+  const nested = `<table width="100%"><tr><td>${figures(14)}</td></tr></table>`
+  expect(await fitted(page, nested)).toMatchObject({ page: 600 })
+})
+
 test('a layout table still breaks a long link instead of growing', async ({ page }) => {
   // The mail the frame's break-anywhere rule is for. Two columns, so not a table of figures.
   const link = `https://example.com/${'a'.repeat(300)}`

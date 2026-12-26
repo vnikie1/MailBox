@@ -98,9 +98,10 @@ difference everybody can see.
 - The subject is the title of the reader (`--t-title1`), once, above the conversation. A message
   shows its own only if it differs. This goes back to `docs/01` §5 from the macOS 26 reference.
 - The column stops at 920px. Reply, Reply All and Forward are repeated where the message ends.
-- A table of figures too wide for the column keeps its figures whole and scrolls in a box of its own
-  (`wideTables.ts`). Layout tables are left alone.
-- HTML mail is written for white and stays on white; in dark mode the paper has a margin and corners.
+- The words in a table stay whole where they fit, and a table of figures too wide for the column
+  scrolls in a box of its own (`wideTables.ts`). Layout tables are left alone.
+- HTML mail is written for white and stays on white; in dark mode the paper has a margin and corners. A message that paints a ground behind all of itself
+  has the margin in that colour (`messageGround.ts`).
 
 ## 6. Quick actions
 

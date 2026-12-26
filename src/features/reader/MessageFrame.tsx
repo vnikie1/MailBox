@@ -6,6 +6,7 @@ import { openExternal, openExternalConfirmed } from '@/lib/ipc'
 import { Button, EmptyState, ErrorBoundary, Sheet } from '@/ui'
 
 import { frameDocument } from './frameDocument'
+import { messageGround } from './messageGround'
 import { repairShortRows } from './repairTables'
 import { fitWideTables } from './wideTables'
 
@@ -101,6 +102,9 @@ function Frame({
   const observers = useRef<ResizeObserver | null>(null)
   const [height, setHeight] = useState(0)
 
+  /** The colour the message paints behind all of itself, for the margin round it. */
+  const [ground, setGround] = useState<string | null>(null)
+
   /** A link the core held back because its text names a different site. See `LinkCheck`. */
   const [mismatch, setMismatch] = useState<HostMismatch | null>(null)
 
@@ -108,6 +112,7 @@ function Frame({
   // size of the message before it, which is visible as a jump on every selection.
   useEffect(() => {
     setHeight(0)
+    setGround(null)
   }, [resetKey])
 
   /**
@@ -146,6 +151,11 @@ function Frame({
     // Before the first measurement, not after it: a table whose figures no longer wrap is
     // shorter, and `measure` only ever grows.
     fitWideTables(doc)
+
+    // Inside the document as well as round it: the body keeps a few pixels clear of its own edge.
+    const painted = messageGround(doc)
+    if (painted !== null) doc.body.style.backgroundColor = painted
+    setGround(painted)
 
     measure()
 
@@ -237,7 +247,10 @@ function Frame({
         // No allow-scripts, no allow-popups, no allow-top-navigation. docs/03 §6.1.
         sandbox="allow-same-origin"
         srcDoc={frameDocument(repaired, fromPlainText, css, hideBlockedImages)}
-        style={height > 0 ? { height: `${String(height)}px` } : undefined}
+        style={{
+          ...(height > 0 ? { height: `${String(height)}px` } : {}),
+          ...(ground === null ? {} : { background: ground }),
+        }}
         onLoad={onFrameLoad}
       />
       <LinkCheck

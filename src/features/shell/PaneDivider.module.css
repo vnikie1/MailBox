@@ -48,6 +48,7 @@
    * would draw a box wider than anything the user can see. The rule itself takes the highlight
    * in the very next block. */
   outline: none;
+  box-shadow: none;
 }
 
 .divider:focus-visible .rule {

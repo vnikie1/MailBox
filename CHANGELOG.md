@@ -11417,3 +11417,59 @@ caption.
 - Opening the two news fixtures fetched their pictures from the publishers, as the app does for any
   sender by default.
 - Not merged and not pushed.
+
+## 2026-12-26 — The refresh's open items closed
+
+Asked: _"Do all the still open issues too"_, of the four left by the entry above: the user's own
+mail, the white margin round dark newsletters, the old screenshots, and the C++ libraries missing
+from Visual Studio 2026.
+
+### Added
+
+- **`tools/print-window.ps1`**, which has Windows draw a window into a file at any size. The Store
+  pictures are 3200 × 1800 and were photographed off the screen, which that day was a 2560-wide laptop
+  with another app's panel pinned over the corner.
+- A draft of the next version's release notes, and what has to go out with it, in `store/README.md`.
+- `tests/e2e/messageGround.spec.ts`, two more table tests, and a unit test that a component exempt
+  from the focus ring really has none.
+
+### Changed
+
+- **A message with a ground of its own has the margin in that colour.** Only when nothing is written
+  outside the coloured part, where it would be hidden.
+- **Any simple table keeps its words whole if it still fits**, not only those of five columns. Undone
+  whole if the message would grow.
+- **The five Store screenshots were taken again.** They are for the next version; the Store has 1.0.3.
+
+### Fixed
+
+- **The compose window had a blue line across the top of the message.** The app's focus ring is a
+  shadow and the editor only removed the outline. Menu items and the pane dividers had the same.
+- **The scroll bar was 11px wide and meant to be 7**, and the list's had its top end under the date
+  heading.
+- **The date sat lower on a message with attachments**: its paperclip was a size larger than the
+  buttons beside it.
+- **The demo store had no inboxes.** It is written by the importer, which since L40 gives a folder
+  called Inbox no role, so All Inboxes was empty in the first new screenshots.
+
+### Verified
+
+- **With the user's own mail, all 64 messages downloaded on this machine**, light and dark: every frame
+  is the height of its document, nothing is cut off, no errors. It was done on a copy, with the
+  servers, the queue and the unsent mail taken out of it and remote pictures off, so nothing was marked
+  as read, sent, or told to a sender. Numbers only, apart from three messages the new code changes,
+  which were looked at. The copy and the pictures were deleted.
+- The site's guide pictures were made from the new look and checked, in a scratch clone.
+
+### Incidents
+
+- **Visual Studio was not fixed.** Its installer was started for the one component that is missing,
+  _MSVC Build Tools for x64/x86_, and Windows' permission prompt was cancelled or timed out. It was not
+  asked for again. The 2022 tools still do the work.
+- Vite read `wideTables.ts` in the moment it was empty, being rewritten, and served nothing until it
+  was touched. The tests failed with _fitWideTables is not a function_, which was true.
+
+### Notes
+
+- **Nothing was published.** The Store, the site and GitHub are as they were. `visual-refresh` was merged
+  into `main` on this PC only.

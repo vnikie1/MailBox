@@ -219,6 +219,25 @@ Version 1.0.3 makes adding a Gmail account easier to get right.
 • If the Google sign-in does not finish, Halcyon takes you to the app password steps instead of leaving you where you started.
 ```
 
+For the next version, which has the visual refresh (`docs/08-visual-refresh.md`). **A draft**, to be
+given its number when it is built:
+
+```text
+This version gives Halcyon a new look.
+
+• A calmer window: your messages on one clear sheet, quieter folders, and text that is easier to read in light and dark.
+• Press Ctrl+K to find any action or folder by typing.
+• Point at a message to archive it, delete it or mark it read, without opening it.
+• Reply from the end of the message you have just read.
+• Wide tables in emails keep their figures whole and scroll sideways.
+```
+
+**The pictures go out with it and not before**: the screenshots below show the new look, and so will
+the two pictures of Halcyon in the site's Gmail guide, which are made by
+`node tools/guide-pictures.cjs <the site's img folder>` with `npm run dev` serving. That was tried on
+2026-12-26 and works; the site itself was not touched. The two come out 1040 × 1172, so change their
+`height="1168"` in `gmail.html` as well.
+
 For 1.0.2.0 (2026-11-25), Gmail by app password:
 
 ```text
@@ -269,7 +288,8 @@ No account, no adverts, no telemetry
 ### Screenshots
 
 In `store/screenshots/`, 3200 × 1800 each. All of the mail in them is invented, written by
-`src-tauri/src/bin/storedemo.rs`; none of it is anybody's. Upload in this order — the first is the
+`src-tauri/src/bin/storedemo.rs`; none of it is anybody's. **Taken again on 2026-12-26 with the
+visual refresh, which is not in the Store yet**: 1.0.3 looks like the ones before them, in git. Upload in this order — the first is the
 one search results show:
 
 | Order | File | Caption |
@@ -282,7 +302,8 @@ one search results show:
 
 To take them again — after a visible change, or for a new version — close Halcyon and run
 `node tools/store-screenshots.cjs`. It writes the invented store, starts the Store build against
-it with every path redirected away from your own mail, and puts back your window position after.
+it with every path redirected away from your own mail, and puts back your window position after. The
+screen can be any size: Windows draws the windows into the files (`tools/print-window.ps1`).
 
 ### Store logos
 

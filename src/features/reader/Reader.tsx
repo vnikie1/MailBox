@@ -197,6 +197,9 @@ function MessageView({
                 trigger={
                   <IconButton
                     icon={Paperclip}
+                    // The size of the ones beside it. A size larger, it made the row taller and
+                    // dropped the date below the name on every message with an attachment.
+                    size="sm"
                     label={`${String(message.attachments.length)} attachment${
                       message.attachments.length === 1 ? '' : 's'
                     }`}

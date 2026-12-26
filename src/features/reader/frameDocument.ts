@@ -113,7 +113,7 @@ export function frameDocument(
      sideways. Marketing mail is full of 800px fixed-width tables. */
   table { max-width: 100%; }
   .halcyon-scroll { max-width: 100%; overflow-x: auto; }
-  /* A table of figures: its words stay whole, and it is as wide as that makes it. See
+  /* A table whose words stay whole, because they fit or because it has a box to scroll in. See
      \`fitWideTables\`, which chooses them. */
   .halcyon-data { word-break: normal; overflow-wrap: normal; }
   .halcyon-scroll > .halcyon-data { max-width: none; }

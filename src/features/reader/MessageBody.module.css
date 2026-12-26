@@ -2,7 +2,8 @@
 
 /**
  * The paper the message is on. The document inside paints itself white too; this is the same
- * white, carried out to a margin in dark mode so the text does not run into the edge.
+ * white, carried out to a margin in dark mode so the text does not run into the edge. A message with
+ * a ground of its own has the margin in that colour instead: see messageGround.ts.
  */
 .frame {
   display: block;
