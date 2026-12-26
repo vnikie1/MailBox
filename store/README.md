@@ -70,7 +70,7 @@ three months without a submission. Submit before **25 November 2026**, or re-res
 
 | | |
 | --- | --- |
-| File | `src-tauri/target/msix/Halcyon_1.0.4.0_x64.msix` (10,506,438 bytes, built 2026-12-26 with the visual refresh in it; **ready, not submitted**, see below). Before it: 1.0.3.0 (10,505,384 bytes, submission 5 on 2026-11-27; passed, and installed from the Store on the publisher's PC on 2026-12-22), 1.0.2.0 (10,498,915 bytes, submission 4 on 2026-11-25, live in the Store by 2026-11-26), 1.0.1.0 and 1.0.0.0. All **unsigned**, which is what the Store wants: Microsoft signs it on ingestion |
+| File | `src-tauri/target/msix/Halcyon_1.0.4.0_x64.msix` (10,506,438 bytes, built 2026-12-26 with the visual refresh in it; **submission 6, sent for certification on 2026-12-26**, see below). Before it: 1.0.3.0 (10,505,384 bytes, submission 5 on 2026-11-27; passed, and installed from the Store on the publisher's PC on 2026-12-22), 1.0.2.0 (10,498,915 bytes, submission 4 on 2026-11-25, live in the Store by 2026-11-26), 1.0.1.0 and 1.0.0.0. All **unsigned**, which is what the Store wants: Microsoft signs it on ingestion |
 | Built by | `powershell -ExecutionPolicy Bypass -File tools/make-msix.ps1` (updater compiled out, checked in the binary) |
 | Identity | `Unikie1.HalcyonMail` · `CN=AFB09E9D-38C1-4779-9510-AF7E1F2C78F4` · `Unikie1` · `1.0.4.0` · x64 |
 | Minimum OS | Windows 11 (10.0.22000.0) |
@@ -78,7 +78,8 @@ three months without a submission. Submit before **25 November 2026**, or re-res
 Every later submission needs a higher version: bump `version` in `src-tauri/tauri.conf.json` and
 rebuild. `make-msix.ps1` reads it from there.
 
-**Submission 6, for 1.0.4.0: nothing is in Partner Center yet.** What goes into it:
+**Submission 6, for 1.0.4.0: submitted on 2026-12-26 at 13:40 local time (08:10 UTC)**, on the publisher's word. It
+publishes by itself when it passes. What went into it:
 
 1. **The package**, dragged in by the publisher: `Halcyon_1.0.4.0_x64.msix`, 20,678 bytes over the
    10 MiB the browser extension can upload. SHA-256
@@ -90,6 +91,9 @@ rebuild. `make-msix.ps1` reads it from there.
    package on 2026-12-26 up to the app password box. Check that both Credentials rows are still there
    and that the test account's app password has not been deleted.
 5. **`runFullTrust`**: check that its text carried over, once the package is in.
+
+A screenshot is replaced by uploading over it: its slot keeps the caption and the place. The Packages
+page has to be saved after the upload, which is what takes the old version out.
 
 After it passes, and not before, the site's two pictures (§5).
 
@@ -234,7 +238,7 @@ Version 1.0.3 makes adding a Gmail account easier to get right.
 • If the Google sign-in does not finish, Halcyon takes you to the app password steps instead of leaving you where you started.
 ```
 
-For 1.0.4.0 (built 2026-12-26, **not submitted**), the visual refresh of `docs/08-visual-refresh.md`:
+For 1.0.4.0 (built and submitted on 2026-12-26), the visual refresh of `docs/08-visual-refresh.md`:
 
 ```text
 Version 1.0.4 gives Halcyon a new look.
@@ -302,8 +306,8 @@ No account, no adverts, no telemetry
 ### Screenshots
 
 In `store/screenshots/`, 3200 × 1800 each. All of the mail in them is invented, written by
-`src-tauri/src/bin/storedemo.rs`; none of it is anybody's. **Taken again on 2026-12-26 with the
-visual refresh, which is not in the Store yet**: 1.0.3 looks like the ones before them, in git. Upload in this order — the first is the
+`src-tauri/src/bin/storedemo.rs`; none of it is anybody's. Taken again on 2026-12-26 with the
+visual refresh, for 1.0.4. Upload in this order — the first is the
 one search results show:
 
 | Order | File | Caption |

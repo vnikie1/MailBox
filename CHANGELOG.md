@@ -11509,3 +11509,41 @@ Asked: _"yes, build 1.0.4 and prepare the Store package and also i have approved
 - **The App Certification Kit was not run.** It needs administrator rights, and the package installed,
   which would take the place of the publisher's own copy from the Store.
 - Not submitted, not pushed.
+
+## 2026-12-26 — Halcyon Mail 1.0.4 submitted to the Store
+
+Asked: _"yes, create the 1.0.4 draft in Partner Center and publish the update"_, and then to do it in
+the publisher's Chrome.
+
+### Changed
+
+- **Submission 6 was sent for certification at 13:40 local time (08:10 UTC).** The overview reads _Update in certification_.
+  It publishes by itself when it passes; until then the Store has 1.0.3.
+- In it: the 1.0.4 package, dragged in by the publisher; the 1.0.4 release notes; and the five new
+  screenshots, each uploaded over the old one so that it kept its caption and its place.
+
+### Verified
+
+- **Before the button**: 1.0.4.0 the only package, _Validated_, x64, Windows 10.0.22000.0 and later. The
+  release notes, the `runFullTrust` justification and the reviewers' steps read back from Partner
+  Center and matched to `store/README.md` by hash. Both Credentials rows there. Five screenshots
+  after a reload. Pricing, properties and age rating as they were.
+
+### Incidents
+
+- **Visual Studio's installer closes itself for a reason that is now known.** The publisher's approval
+  went through every time. The Windows Installer service had been running since the day before, with
+  nothing to install, so Visual Studio asks whether to go on, and `--passive` answers _Cancel_. A
+  restart clears the service. The command given has no `--passive` any more.
+- The first screenshot went into an empty slot and made a sixth; it was taken out before saving.
+- "Where is the upload package?": the link had been given and the folder opened, and Windows does not
+  let a window put itself in front of the one in use. A path to paste would have done from the start.
+
+### Notes
+
+- **Not confirmed by anybody today**: that the test account's app password still exists. Its value is
+  masked. If certification fails on signing in, look there first, and leave 2-Step Verification on
+  that account alone while this is in review.
+- The listing still says _"made to feel like the Mail app on a Mac"_ and _"a three-pane layout modelled
+  on the Mail app on a Mac"_. True of how it works; less so of how it looks.
+- **Next**: whether it passed; then the site's two pictures. `main` is not pushed.
