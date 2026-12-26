@@ -11617,3 +11617,20 @@ Asked: _"Check if the production one is live now which you submitted to Microsof
 ### Notes
 
 - **Next**: the site's two guide pictures, which waited for this (`store/README.md` §5).
+
+## 2026-12-26 — The site's guide shows the new look
+
+Asked: whether to push the last two commits and replace the guide's two pictures. _"Yes do it"_.
+
+### Changed
+
+- **The two pictures of Halcyon in <https://halcyon.unikie1.com/gmail.html>** are of 1.0.4, in light and
+  dark, with their new height on the page (site commit `a82d16d`).
+- The other seven, of Google's screens, were left. The tool makes them again too, but they differ only
+  by a shade of grey, and two pictures were what was agreed.
+- `main` was pushed up to _1.0.4 is live in the Store_.
+
+### Verified
+
+- The page and the four files served are the ones committed, byte for byte, about 45 seconds after the
+  push. No broken images in either theme. The privacy and security pages still answer.

@@ -255,9 +255,10 @@ Version 1.0.4 gives Halcyon a new look.
 
 **The pictures go out with it and not before**: the screenshots below show the new look, and so will
 the two pictures of Halcyon in the site's Gmail guide, which are made by
-`node tools/guide-pictures.cjs <the site's img folder>` with `npm run dev` serving. That was tried on
-2026-12-26 and works; the site itself was not touched. The two come out 1040 × 1172, so change their
-`height="1168"` in `gmail.html` as well.
+`node tools/guide-pictures.cjs <the site's img folder>` with `npm run dev` serving. Done
+for 1.0.4 on 2026-12-26 (site commit `a82d16d`). The tool draws all nine of the guide's pictures; the
+seven of Google's screens came out the same to the eye and were left as they were. If the two change
+height, change it in `gmail.html` as well: it is `1172` now.
 
 For 1.0.2.0 (2026-11-25), Gmail by app password:
 
