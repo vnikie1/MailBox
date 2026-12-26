@@ -11593,7 +11593,27 @@ and use. make a different icon as it has the production halcyon app too"_.
 
 ### Notes
 
-- It takes the version of the app it is built from, so today it says 1.0.4, which the Store has not
-  passed yet.
+- It takes the version of the app it is built from, so today it says 1.0.4, the same as the Store's.
 - This PC also still has **Halcyon 1.0.0** from the old installer, with its own shortcut under the
   same name and icon as the Store's. Left as it was.
+
+## 2026-12-26 — Halcyon Mail 1.0.4 is live in the Store
+
+Asked: _"Check if the production one is live now which you submitted to Microsoft"_.
+
+### Verified
+
+- **It passed the same day.** The public catalogue changed at 14:04 local time (08:34 UTC), 24 minutes
+  after submission 6 was sent. It serves `1.0.4.0` for the US, India and the UK.
+- Partner Center: _In Microsoft Store_, _Your product is now updated_, submission 6. The public page
+  shows the new screenshots.
+- This PC still had 1.0.3 installed at 14:21. Windows brings the update by itself.
+
+### Incidents
+
+- The publisher was told at about 14:20 that 1.0.4 was still in certification. It had been live for a
+  quarter of an hour; the state was repeated from 13:40 instead of looked up.
+
+### Notes
+
+- **Next**: the site's two guide pictures, which waited for this (`store/README.md` §5).
