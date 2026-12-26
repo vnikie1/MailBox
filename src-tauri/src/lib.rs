@@ -110,6 +110,7 @@ pub fn run() {
             ipc::window::display_preferences_get,
             ipc::window::display_preferences_set,
             ipc::window::badge_paint,
+            ipc::window::frame_theme,
             ipc::window::settings_open,
             ipc::window::handoff_take,
             ipc::transfer::import_sources,

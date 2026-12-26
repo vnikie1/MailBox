@@ -46,6 +46,56 @@ pub fn is_dark(window: &WebviewWindow) -> bool {
     matches!(window.theme(), Ok(Theme::Dark))
 }
 
+/// The theme pinned in Settings, or `None` while the app follows Windows.
+///
+/// The UI owns the preference, as it owns the accent, and pushes it down: see `set_frame`.
+fn pinned() -> &'static Mutex<Option<bool>> {
+    static PINNED: OnceLock<Mutex<Option<bool>>> = OnceLock::new();
+    PINNED.get_or_init(|| Mutex::new(None))
+}
+
+/// Whether the parts of a window Windows draws should be dark: the caption, the one-pixel frame
+/// and the Mica behind the canvas.
+///
+/// Theirs is the theme the app is *wearing*, not the desktop's. They followed the desktop until
+/// docs/08, so an app pinned to light on a dark Windows had a black caption, and a dark material
+/// showing through its light sidebar.
+fn frame_is_dark(os_dark: bool, pinned: Option<bool>) -> bool {
+    pinned.unwrap_or(os_dark)
+}
+
+fn apply_frame(window: &WebviewWindow) -> backdrop::Kind {
+    match hwnd_of(window) {
+        Ok(hwnd) => backdrop::apply(
+            hwnd,
+            preferred_backdrop(),
+            frame_is_dark(is_dark(window), *pinned().lock()),
+        ),
+        Err(err) => {
+            tracing::warn!(%err, "no HWND; backdrop not applied");
+            backdrop::Kind::None
+        }
+    }
+}
+
+/// Dresses every window's frame in the pinned theme, or in Windows' own again for `None`.
+///
+/// Every window rather than the caller's: they share one preference, and Settings is the window
+/// the change is made in while the mailbox is the one being looked at.
+pub fn set_frame(app: &AppHandle, dark: Option<bool>) {
+    {
+        let mut current = pinned().lock();
+        if *current == dark {
+            return;
+        }
+        *current = dark;
+    }
+
+    for window in app.webview_windows().values() {
+        apply_frame(window);
+    }
+}
+
 /// The wire format for an accent colour. src/lib/appearance.ts parses exactly this, so
 /// the shape is a contract rather than a formatting choice.
 fn hex_from_rgb(r: u8, g: u8, b: u8) -> String {
@@ -94,27 +144,14 @@ pub fn preferred_backdrop() -> backdrop::Kind {
 /// Read the current OS appearance, re-apply the window attributes that depend on it, and
 /// report what actually took effect.
 pub fn compute(window: &WebviewWindow) -> Appearance {
-    let dark = is_dark(window);
-    let effects = advanced_effects_enabled();
-
-    let want = if effects {
-        backdrop::Kind::MicaAlt
-    } else {
-        backdrop::Kind::None
-    };
-
-    let effective = match hwnd_of(window) {
-        Ok(hwnd) => backdrop::apply(hwnd, want, dark),
-        Err(err) => {
-            tracing::warn!(%err, "no HWND; backdrop not applied");
-            backdrop::Kind::None
-        }
-    };
+    let effective = apply_frame(window);
 
     Appearance {
-        theme: if dark { "dark" } else { "light" },
+        // Windows' theme, whatever is pinned: the UI does its own resolving, and has to know what
+        // "Follow Windows" would mean.
+        theme: if is_dark(window) { "dark" } else { "light" },
         accent: accent_hex(),
-        reduce_transparency: !effects,
+        reduce_transparency: !advanced_effects_enabled(),
         backdrop: effective,
     }
 }
@@ -126,6 +163,14 @@ pub fn push(app: &AppHandle) {
         return;
     };
     let next = compute(&window);
+
+    // The other windows too. When Windows changes theme the windowing layer puts each frame back
+    // in the desktop's, and only the main one was being corrected.
+    for (label, other) in app.webview_windows() {
+        if label != "main" {
+            apply_frame(&other);
+        }
+    }
 
     {
         let mut previous = last().lock();
@@ -187,6 +232,16 @@ fn schedule_refresh(app: AppHandle) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_frame_wears_the_pinned_theme_and_otherwise_windows_own() {
+        assert!(frame_is_dark(true, None));
+        assert!(!frame_is_dark(false, None));
+
+        // The case it is for: light pinned on a dark desktop, and the reverse.
+        assert!(!frame_is_dark(true, Some(false)));
+        assert!(frame_is_dark(false, Some(true)));
+    }
 
     #[test]
     fn accent_hex_is_uppercase_six_digit_with_a_hash() {

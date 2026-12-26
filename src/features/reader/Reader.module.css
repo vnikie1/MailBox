@@ -96,7 +96,7 @@
   gap: var(--sp-4);
   align-items: center;
   height: var(--reader-banner-height);
-  margin-bottom: var(--sp-4);
+  margin: var(--sp-2) 0 var(--sp-4);
   padding: 0 var(--sp-6);
   color: var(--label-1);
   font-size: var(--t-subhead-size);

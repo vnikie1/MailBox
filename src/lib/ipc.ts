@@ -21,6 +21,7 @@ import {
   DEFAULT_APPEARANCE,
   type Appearance,
   type DisplayPreferences,
+  type ThemePreference,
   type ThemeName,
 } from './appearance'
 
@@ -1397,6 +1398,16 @@ const DISPLAY_CHANNEL = 'halcyon.settings.display'
 export async function setBadgePaint(fill: number, ink: number): Promise<void> {
   if (!runningInTauri) return
   await invoke('badge_paint', { fill, ink })
+}
+
+/**
+ * Dresses the caption and the window material in the pinned theme, or in Windows' for `system`.
+ *
+ * They are drawn by Windows, so no token reaches them. Applies to every window of the app.
+ */
+export async function setFrameTheme(theme: ThemePreference): Promise<void> {
+  if (!runningInTauri) return
+  await invoke('frame_theme', { dark: theme === 'system' ? null : theme === 'dark' })
 }
 
 /**

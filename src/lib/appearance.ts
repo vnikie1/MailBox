@@ -198,10 +198,8 @@ export function applyAppearance(
   root.dataset.theme = theme
   root.dataset.density = preferences.density
 
-  // The material is Windows', in Windows' theme, whatever the user has pinned here. Under a light
-  // app on a dark desktop it is a dark material showing through a light canvas, and the sidebar
-  // came out a flat mid-grey. Where the two disagree the canvas is opaque instead.
-  root.dataset.backdrop = theme === appearance.theme ? appearance.backdrop : 'none'
+  // The material is in the theme the app wears, pinned or not: see `setFrameTheme`.
+  root.dataset.backdrop = appearance.backdrop
 
   if (resolveReduceTransparency(appearance, preferences)) {
     root.dataset.reduceTransparency = ''

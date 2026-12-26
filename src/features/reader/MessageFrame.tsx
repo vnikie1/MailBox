@@ -7,6 +7,7 @@ import { Button, EmptyState, ErrorBoundary, Sheet } from '@/ui'
 
 import { frameDocument } from './frameDocument'
 import { repairShortRows } from './repairTables'
+import { fitWideTables } from './wideTables'
 
 import styles from './MessageBody.module.css'
 
@@ -142,6 +143,10 @@ function Frame({
       })
     }
 
+    // Before the first measurement, not after it: a table whose figures no longer wrap is
+    // shorter, and `measure` only ever grows.
+    fitWideTables(doc)
+
     measure()
 
     // The core folds quoted replies into a <details>. The frame runs no script, so nothing
@@ -153,13 +158,6 @@ function Frame({
     // Images finish after load, and each one changes the height.
     doc.querySelectorAll('img').forEach((image) => {
       if (!image.complete) image.addEventListener('load', measure, { once: true })
-    })
-
-    // Wide tables get their own scroller rather than forcing the whole message sideways.
-    doc.querySelectorAll('table').forEach((table) => {
-      if (table.scrollWidth > doc.documentElement.clientWidth) {
-        table.classList.add('halcyon-scroll')
-      }
     })
 
     // docs/03 §6.6 — links open in the default browser, never in the WebView. Intercepted

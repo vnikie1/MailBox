@@ -16,6 +16,7 @@ import {
   onDisplayPreferencesChanged,
   onWindowFocusChanged,
   setBadgePaint,
+  setFrameTheme,
 } from '@/lib/ipc'
 import { useAppearanceStore } from '@/store/appearance'
 import { useSettingsStore } from '@/store/settings'
@@ -105,4 +106,10 @@ export function useAppearanceSync(): void {
       if (fill !== null && ink !== null) void setBadgePaint(fill, ink)
     }
   }, [appearance, theme, density, transparency, accent])
+
+  // The caption and the material behind the canvas, which Windows draws. Of the preferences only
+  // the theme concerns them, so it has an effect of its own.
+  useEffect(() => {
+    void setFrameTheme(theme)
+  }, [theme])
 }

@@ -11375,3 +11375,45 @@ project's aim of reproducing macOS Mail's _look_; its structure, keyboard and be
   It always has. Changing it means telling DWM, from Rust.
 - **The Store's screenshots and the site show the old look.**
 - The five committed baselines were replaced, after being looked at.
+
+## 2026-12-26 — The visual refresh, looked at with mail in it
+
+Asked: _"yes, commit it on the visual-refresh branch and start the implementation"_. The refresh was
+committed there, and the two things its entry left open were done: a look at real messages, and the
+caption.
+
+### Changed
+
+- **The caption and the window's material wear the theme pinned in Settings**, in every window. They
+  followed Windows, so a light app on a dark desktop had a black strip along the top. This replaces
+  the opaque canvas of the entry above, which hid half of the same fault.
+- The list's date heading is on the pane's own colour. Blurred, over a heading saying the same word,
+  it had a smudge round it.
+
+### Fixed
+
+- **Wide tables broke figures in two**: `1096.0` over `0`. A word in a message may break anywhere, so a
+  table could always be squeezed to fit, and the scrolling box it was meant to get (docs/03 §6.7) had
+  never worked, because `overflow` does nothing on a `<table>`. The refresh's narrower column made it
+  easier to see. Only tables of data are changed: five columns or more, with no picture or other table
+  inside.
+
+### Added
+
+- `tests/e2e/wideTables.spec.ts`, and a test of which theme the frame wears.
+
+### Verified
+
+- In a fresh build, over a scratch store staged with nine messages: the three newsletter fixtures, a
+  fourteen-column table, plain text, a dark newsletter, and a conversation whose subject changes. Light
+  and dark; every frame is exactly the height of its document.
+- The caption's colour read off the screen: light when light is pinned on this dark desktop, dark when
+  dark is, dark again when following Windows.
+
+### Notes
+
+- **A newsletter with a dark ground of its own has a white margin in dark mode**, 16px of the paper it
+  is on. It had a thinner one before.
+- Opening the two news fixtures fetched their pictures from the publishers, as the app does for any
+  sender by default.
+- Not merged and not pushed.

@@ -20,6 +20,16 @@ pub fn appearance_get(window: WebviewWindow) -> Appearance {
     appearance::compute(&window)
 }
 
+/// The theme the app is pinned to, for the parts of the window Windows draws. `None` to follow it.
+///
+/// Pushed from the UI for the reason `badge_paint` is: the preference lives there.
+///
+/// A sync command, so it runs on the main thread, which is where DWM wants to be asked.
+#[tauri::command]
+pub fn frame_theme(app: tauri::AppHandle, dark: Option<bool>) {
+    appearance::set_frame(&app, dark);
+}
+
 /// The key display preferences are stored under.
 ///
 /// One row holding the whole object rather than a row per field: it is written and read as a

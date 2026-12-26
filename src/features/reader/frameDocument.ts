@@ -112,7 +112,11 @@ export function frameDocument(
   /* docs/03 §6.7 — a wide table scrolls inside its own box rather than forcing the page
      sideways. Marketing mail is full of 800px fixed-width tables. */
   table { max-width: 100%; }
-  .halcyon-scroll { overflow-x: auto; }
+  .halcyon-scroll { max-width: 100%; overflow-x: auto; }
+  /* A table of figures: its words stay whole, and it is as wide as that makes it. See
+     \`fitWideTables\`, which chooses them. */
+  .halcyon-data { word-break: normal; overflow-wrap: normal; }
+  .halcyon-scroll > .halcyon-data { max-width: none; }
   a { color: #0a58ca; }
   blockquote {
     margin: 0 0 0 8px; padding-left: 12px;

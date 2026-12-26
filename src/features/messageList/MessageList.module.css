@@ -72,15 +72,17 @@
 }
 
 /**
- * The sticky section header. docs/01 §4 — 11pt semibold, blurred backdrop, and
- * explicitly no bottom hairline (docs/02 §6.3), so it reads as the list showing through
- * rather than as a bar sitting on top of it.
+ * The sticky section header. docs/01 §4 — 11pt semibold, and explicitly no
+ * bottom hairline (docs/02 §6.3).
+ *
+ * On the pane's own colour rather than the blurred backdrop docs/01 asks for: at rest it lies
+ * exactly over the first heading in the list, which says the same word, and the blur turned that
+ * into a smudge round this one.
  *
  * Drawn over the scroller rather than with position: sticky, which cannot work on the
  * absolutely-positioned items a virtualiser produces.
  */
 .sticky {
-  composes: materialHeader from global;
   position: absolute;
   top: 0;
   right: 0;
@@ -95,6 +97,7 @@
   font-weight: var(--t-footnote-weight);
   line-height: var(--t-footnote-leading);
   letter-spacing: var(--t-footnote-tracking);
+  background: var(--bg-content);
   pointer-events: none;
 }
 

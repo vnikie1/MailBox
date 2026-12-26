@@ -50,7 +50,8 @@ no surface of its own. The list and the reader share one sheet: `--content-sheet
 a ring (`--ring-sheet`), because standing rule 4 keeps shadows for what floats. Settings is built
 the same way. In one pane the sheet is the window.
 
-The material is drawn in Windows' theme. When the user pins the other one, the canvas is opaque.
+Windows draws the material and the caption, in its own theme unless told otherwise. The app tells it
+(`setFrameTheme`, `appearance::set_frame`), so both wear the theme pinned in Settings.
 
 ## 2. Colour
 
@@ -97,6 +98,8 @@ difference everybody can see.
 - The subject is the title of the reader (`--t-title1`), once, above the conversation. A message
   shows its own only if it differs. This goes back to `docs/01` §5 from the macOS 26 reference.
 - The column stops at 920px. Reply, Reply All and Forward are repeated where the message ends.
+- A table of figures too wide for the column keeps its figures whole and scrolls in a box of its own
+  (`wideTables.ts`). Layout tables are left alone.
 - HTML mail is written for white and stays on white; in dark mode the paper has a margin and corners.
 
 ## 6. Quick actions
