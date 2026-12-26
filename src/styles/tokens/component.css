@@ -17,7 +17,7 @@
   --toolbar-btn-icon: 17px;
   --toolbar-btn-stroke: 1.5;
   --toolbar-gap-within: var(--sp-1); /* 2px inside a group */
-  --toolbar-gap-between: var(--sp-8); /* 20px between groups */
+  --toolbar-gap-between: var(--sp-7); /* 16px between groups: space alone does the grouping */
   --toolbar-pad-x: var(--sp-5);
 
   /* Window frame — docs/01 §2. The system caption above this bar is drawn by Windows;
@@ -26,6 +26,14 @@
 
   /* ---------- panes — docs/01 §2 ---------- */
   --sidebar-width: 232px;
+
+  /* The content sheet — docs/08 §1. Inset from the window's right and bottom edges, and from the
+   * left one when there is no sidebar; its top edge is the caption's. */
+  --sheet-inset: var(--sp-4);
+  --content-sheet-radius: var(--r-lg);
+
+  /* The soft edge content scrolls away under, in place of a rule below the header. */
+  --scroll-edge: var(--sp-6);
 
   /* Typographic measure for prose surfaces — the reader body and empty states in
    * docs/02 §6.10 both want one. */
@@ -115,26 +123,53 @@
    * only the two-line figure per density. Measured off the reference, the two-line row is
    * 80, not 78 — eight consecutive rows 120px apart in the same render, so 160 device
    * pixels and 80 points. The 16pt step between preview counts is kept, which puts the
-   * other two at 48 and 64. See docs/PHASE-2-VERIFICATION.md. */
-  --list-row-height-0: 48px;
-  --list-row-height-1: 64px;
-  --list-row-height-2: 80px;
+   * other two at 48 and 64. See docs/PHASE-2-VERIFICATION.md.
+   *
+   * 54/71/88 since docs/08 §5. Four lines of text came to 78 of those 80, so the row had one
+   * point of air under it and compact clipped its last line outright. The step is now one line
+   * of preview, and what is left over is padding. */
+  --list-row-height-0: 54px;
+  --list-row-height-1: 71px;
+  --list-row-height-2: 88px;
   --list-row-height: var(--list-row-height-2);
+  --list-row-pad-y: var(--sp-4);
+  --list-row-line-gap: 1px;
   --list-row-pad-left: var(--sp-7);
   --list-row-pad-right: var(--sp-6);
   --list-row-inset: var(--sp-4);
   --list-row-radius: var(--r-md);
-  --list-gutter: 22px;
-  --list-photo: 30px;
-  --list-unread-dot: 8px;
+  --list-row-gap: var(--sp-3);
+  --list-gutter: 14px;
+  --list-unread-dot: 7px;
+
+  /* Where a row's content starts, measured from the pane: past the inset, the row's own padding
+   * and the unread gutter. The mailbox title and the date headings start on it too, so the pane
+   * has one left edge and the dots hang outside it. */
+  --list-content-x: calc(
+    var(--list-row-inset) + var(--sp-2) + var(--list-gutter) + var(--list-row-gap)
+  );
+
+  /* The row's quick actions — docs/08 §6. */
+  --row-actions-inset: var(--sp-2);
+  --row-actions-pad: var(--hairline);
+
+  /* What each pane keeps when the window is narrow. The reader's is what its toolbar needs; the
+   * list gives way first, because a shorter subject is still a subject and half a toolbar is
+   * not a toolbar. */
+  --list-min-width: 260px;
+  --reader-min-width: 420px;
   --list-icon: 14px;
   --list-date-header-height: 26px;
 
   /* ---------- reader header — docs/02 §6.4 ---------- */
-  --reader-pad-x: var(--sp-8);
-  --reader-subject-pad-top: var(--sp-8);
-  --reader-subject-pad-bottom: var(--sp-6);
-  --reader-avatar: 32px;
+  --reader-pad-x: var(--sp-9);
+  --reader-subject-pad-top: var(--sp-6);
+  --reader-subject-pad-bottom: var(--sp-4);
+  --reader-avatar: 36px;
+
+  /* The widest the message column gets. Past this a line of mail is too long to follow back, and
+   * the header's date ends up a screen away from the name it belongs to. */
+  --reader-max-width: 920px;
   --reader-banner-height: 36px;
   --reader-banner-icon: 14px;
 
@@ -209,10 +244,11 @@
   --deck-caption-gap: var(--sp-6);
 
   /* ---------- buttons — docs/02 §6.5 ---------- */
-  --btn-height: 28px;
+  --btn-height: 30px;
   --btn-pad-x: 14px;
-  --btn-pad-x-bordered: var(--sp-5);
-  --btn-radius: var(--r-pill);
+  --btn-pad-x-bordered: var(--sp-6);
+  --btn-weight: 550;
+  --btn-radius: var(--r-md);
   --btn-radius-bordered: var(--r-md);
   --btn-gap: var(--sp-3);
   --btn-icon: 14px;
@@ -225,12 +261,13 @@
   --icon-btn-stroke: 1.5;
 
   /* ---------- search field — docs/02 §6.6 ---------- */
-  --field-height: 28px;
+  --field-height: 30px;
   --field-radius: var(--r-md);
   --field-pad-x: var(--sp-4);
   --field-gap: var(--sp-3);
   --field-icon: 14px;
   --search-width: 200px;
+  --search-width-min: 96px;
   --search-width-focused: 320px;
 
   /* ---------- popup button ----------
@@ -260,7 +297,13 @@
   /* ---------- mailbox picker ---------- */
   --picker-max-height: 320px;
 
-  /* ---------- search dropdown ---------- */
+  /* ---------- command palette — docs/08 §7 ---------- */
+  --palette-width: 560px;
+  --palette-top: 14vh;
+  --palette-field-height: 48px;
+  --palette-row-height: 36px;
+  --palette-max-height: 380px;
+  --palette-icon: 16px;
 
   /* ---------- rule and smart mailbox editors ---------- */
 
@@ -299,6 +342,7 @@
   --avatar-sm: 16px;
   --avatar-md: 28px;
   --avatar-lg: 32px;
+  --avatar-xl: 36px;
 
   /* ---------- badge — docs/02 §6.2 ---------- */
   --badge-pad-x: var(--sp-2);
@@ -323,9 +367,9 @@
   --menu-min-width: 180px;
   --menu-max-height: 60vh;
   --menu-radius: var(--r-lg);
-  --menu-pad: var(--sp-2);
+  --menu-pad: var(--sp-2); /* radius 10 less 4 leaves the item its 6: concentric */
   --menu-offset: var(--sp-2);
-  --menu-item-height: 26px;
+  --menu-item-height: 28px;
   --menu-item-radius: var(--r-sm);
   --menu-item-pad-x: var(--sp-5);
   --menu-item-gap: var(--sp-4);
@@ -348,8 +392,8 @@
 
   /* ---------- tooltip ---------- */
   --tooltip-radius: var(--r-sm);
-  --tooltip-pad-x: var(--sp-3);
-  --tooltip-pad-y: var(--sp-1);
+  --tooltip-pad-x: var(--sp-4);
+  --tooltip-pad-y: var(--sp-2);
   --tooltip-max-width: 260px;
   --tooltip-offset: var(--sp-2);
   --tooltip-delay: 500ms;
@@ -366,18 +410,19 @@
   /* ---------- compose — docs/01 §6, docs/06 Phase 7 ----------
    * The window is one sheet of paper: the header fields and the body share a surface, so the
    * spacing between them has to read as one document rather than a form above a text box. */
-  --compose-header-pad-x: var(--sp-6);
+  --compose-header-pad-x: var(--sp-7);
   --compose-row-height: 30px;
+  --compose-row-gap: var(--sp-2);
   --compose-label-width: 60px;
-  --compose-body-pad: var(--sp-6);
+  --compose-body-pad: var(--sp-7);
   --compose-paragraph-gap: var(--sp-4);
   --compose-quote-gap: var(--sp-5);
   --compose-quote-pad: var(--sp-4);
   --compose-quote-rule: 2px;
   --compose-list-indent: var(--sp-8);
-  --compose-toolbar-height: 44px;
+  --compose-toolbar-height: 48px;
   --compose-toolbar-gap: var(--sp-2);
-  --compose-format-bar-height: 36px;
+  --compose-format-bar-height: 40px;
   --compose-format-divider-height: 16px;
   --compose-chip-height: 24px;
   --compose-chip-icon: 13px;
@@ -513,12 +558,12 @@
      side. The nav is wide enough for the longest label (Signatures) at comfortable density
      without wrapping, which is what stops the list reflowing when the density changes. */
   --settings-nav-width: 176px;
-  --settings-nav-row-height: 30px;
+  --settings-nav-row-height: 32px;
   --settings-nav-row-radius: var(--r-md);
   --settings-nav-icon: 16px;
-  --settings-nav-pad: var(--sp-3);
-  --settings-pane-pad: var(--sp-8);
-  --settings-pane-gap: var(--sp-9);
+  --settings-nav-pad: var(--sp-4);
+  --settings-pane-pad: var(--sp-9);
+  --settings-pane-gap: var(--sp-10);
   --settings-report-max-height: 260px;
   --settings-signature-min-height: 200px;
 
@@ -593,25 +638,28 @@
   --font-size-base: 12.5px;
   --toolbar-height: 44px;
   --sidebar-row-height: 28px;
-  --list-row-height-0: 36px;
-  --list-row-height-1: 52px;
-  --list-row-height-2: 68px;
+  --list-row-pad-y: var(--sp-2);
+  --list-row-height-0: 44px;
+  --list-row-height-1: 60px;
+  --list-row-height-2: 76px;
 }
 
 [data-density='default'] {
   --font-size-base: 13px;
   --toolbar-height: 52px;
   --sidebar-row-height: 32px;
-  --list-row-height-0: 48px;
-  --list-row-height-1: 64px;
-  --list-row-height-2: 80px;
+  --list-row-pad-y: var(--sp-4);
+  --list-row-height-0: 54px;
+  --list-row-height-1: 71px;
+  --list-row-height-2: 88px;
 }
 
 [data-density='comfortable'] {
   --font-size-base: 14px;
   --toolbar-height: 58px;
   --sidebar-row-height: 36px;
+  --list-row-pad-y: var(--sp-5);
   --list-row-height-0: 60px;
-  --list-row-height-1: 76px;
-  --list-row-height-2: 92px;
+  --list-row-height-1: 79px;
+  --list-row-height-2: 98px;
 }

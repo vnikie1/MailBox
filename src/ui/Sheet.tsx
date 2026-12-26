@@ -26,6 +26,12 @@ export interface SheetProps {
   /** Buttons. Laid out right-aligned, primary action last, as macOS does. */
   footer?: ReactNode
   className?: string | undefined
+  /**
+   * `top` hangs the sheet from the upper part of the window, and hides its title from the eye but
+   * not from a screen reader. For a sheet whose height changes as you type: centred, it would
+   * move the field away from the caret on every keystroke.
+   */
+  placement?: 'centre' | 'top'
 }
 
 /**
@@ -47,6 +53,7 @@ export function Sheet({
   children,
   footer,
   className,
+  placement = 'centre',
 }: SheetProps) {
   const titleId = useId()
   const descriptionId = useId()
@@ -65,7 +72,11 @@ export function Sheet({
 
   return (
     <FloatingPortal>
-      <FloatingOverlay lockScroll className={styles.overlay} data-status={status}>
+      <FloatingOverlay
+        lockScroll
+        className={cx(styles.overlay, placement === 'top' && styles.top)}
+        data-status={status}
+      >
         <FloatingFocusManager context={context}>
           <div
             ref={refs.setFloating}
@@ -75,7 +86,7 @@ export function Sheet({
             aria-labelledby={titleId}
             {...(description === undefined ? {} : { 'aria-describedby': descriptionId })}
           >
-            <h2 id={titleId} className={styles.title}>
+            <h2 id={titleId} className={placement === 'top' ? 'srOnly' : styles.title}>
               {title}
             </h2>
 

@@ -3,7 +3,7 @@
 .toolbar {
   display: flex;
   flex: 1 1 auto;
-  gap: var(--sp-5);
+  gap: var(--toolbar-gap-between);
   align-items: center;
   min-width: 0;
   height: 100%;
@@ -11,23 +11,26 @@
 }
 
 /**
- * Each group sits on a rounded fill. docs/02 §6.1 draws bare icon buttons and standing
- * rule 5 would rather hierarchy came from weight and opacity than from boxes — but macOS
- * 26 groups them onto capsules, and assets/reference/ is unambiguous about it. The fill is
- * --fill-hover, so it stays inside the greyscale-plus-accent palette rule 2 allows.
+ * Grouped by the space between them and nothing else. docs/08 §3 — each group sat on a grey
+ * capsule, after macOS 26, where the capsule is glass floating over the mail. Here nothing
+ * passes beneath it, so four grey lozenges were four boxes round nine icons.
  */
 .group {
   display: flex;
   flex: 0 0 auto;
   gap: var(--toolbar-gap-within);
   align-items: center;
-  padding: 0 var(--sp-2);
-  background: var(--fill-hover);
-  border-radius: var(--r-pill);
 }
 
 .separator {
   height: var(--icon-btn-size);
+}
+
+/* A narrow reader closes the groups up rather than pushing the search field out of the pane. */
+@container reader-header (width < 580px) {
+  .toolbar {
+    gap: var(--sp-4);
+  }
 }
 
 .spacer {

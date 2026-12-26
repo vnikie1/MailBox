@@ -71,6 +71,12 @@
   font-size: var(--t-subhead-size);
 }
 
+.xl {
+  width: var(--avatar-xl);
+  height: var(--avatar-xl);
+  font-size: var(--t-body-size);
+}
+
 .image {
   width: 100%;
   height: 100%;

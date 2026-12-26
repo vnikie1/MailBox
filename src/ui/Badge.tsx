@@ -4,7 +4,7 @@ import styles from './Badge.module.css'
 
 export interface BadgeProps {
   count: number
-  /** Rendered on the selected row, where the surface is the accent. docs/02 §6.2. */
+  /** Rendered on the selected row, where it takes the primary ink. docs/08 §4. */
   selected?: boolean
   /** What the number counts, for the screen reader. */
   noun?: string

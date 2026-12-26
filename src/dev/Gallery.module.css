@@ -122,8 +122,8 @@
   width: var(--search-width);
   height: var(--sidebar-row-height);
   padding: 0 var(--sidebar-row-pad-x);
-  color: var(--accent-fg);
-  background: var(--accent);
+  color: var(--label-1);
+  background: var(--fill-selected);
   border-radius: var(--sidebar-row-radius);
 }
 

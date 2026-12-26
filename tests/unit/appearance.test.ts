@@ -87,6 +87,17 @@ describe('applyAppearance', () => {
     expect(root.dataset.backdrop).toBe('micaAlt')
   })
 
+  it('does not show the material through a theme that is not Windows’ own', () => {
+    // DWM paints Mica in the OS theme. A dark one under a light canvas is grey.
+    applyAppearance(
+      { ...base, theme: 'dark', backdrop: 'micaAlt' },
+      { ...DEFAULT_PREFERENCES, theme: 'light' },
+      root,
+    )
+    expect(root.dataset.theme).toBe('light')
+    expect(root.dataset.backdrop).toBe('none')
+  })
+
   it('adds and removes the reduce-transparency flag', () => {
     applyAppearance({ ...base, reduceTransparency: true }, DEFAULT_PREFERENCES, root)
     expect(root.dataset.reduceTransparency).toBe('')

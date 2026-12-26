@@ -22,6 +22,7 @@ import {
 
 import {
   useArchiveMessages,
+  useDeleteMessages,
   useMailboxes,
   useMessages,
   useSmartCount,
@@ -64,8 +65,8 @@ import { SORT_LABELS, sortRows, type SortField } from './sort'
 import styles from './MessageList.module.css'
 
 /** Only reached when the cascade has not applied; these mirror the authored tokens. */
-const ROW_BASE_FALLBACK_PX = 48
-const ROW_STEP_FALLBACK_PX = 16
+const ROW_BASE_FALLBACK_PX = 54
+const ROW_STEP_FALLBACK_PX = 17
 const HEADER_FALLBACK_PX = 26
 const OVERSCAN = 8
 
@@ -153,7 +154,8 @@ export function MessageList({
   const density = useSettingsStore((state) => state.density)
   const setDensity = useSettingsStore((state) => state.setDensity)
 
-  const [showPhotos, setShowPhotos] = useState(false)
+  const showPhotos = useLayoutStore((state) => state.showPhotos)
+  const toggleShowPhotos = useLayoutStore((state) => state.toggleShowPhotos)
   const [focused, setFocused] = useState(false)
 
   const scrollRef = useRef<HTMLDivElement>(null)
@@ -317,6 +319,7 @@ export function MessageList({
 
   const archive = useArchiveMessages()
   const toggleRead = useToggleRead()
+  const remove = useDeleteMessages()
 
   // Both act on the swiped row alone, never on the selection. A gesture aimed at one row that
   // silently archived nine others because they happened to be selected is the kind of thing
@@ -334,6 +337,15 @@ export function MessageList({
       toggleRead.mutate([id])
     },
     [toggleRead],
+  )
+
+  // The bin on a row the pointer is over. The row alone, like the two above, and to the Trash
+  // rather than for good, so Ctrl+Z brings it back.
+  const onRowDelete = useCallback(
+    (id: number) => {
+      remove.mutate({ ids: [id], permanent: false })
+    },
+    [remove],
   )
 
   // Published for anything that has to offer the selection a destination — the Move to
@@ -522,13 +534,7 @@ export function MessageList({
             placement="bottom-end"
             trigger={<IconButton icon={MoreHorizontal} label="List options" size="sm" />}
           >
-            <MenuItem
-              label="Show Contact Photos"
-              checked={showPhotos}
-              onClick={() => {
-                setShowPhotos((value) => !value)
-              }}
-            />
+            <MenuItem label="Show Contact Photos" checked={showPhotos} onClick={toggleShowPhotos} />
             <MenuItem
               label="Use Classic Layout"
               checked={classicLayout}
@@ -708,6 +714,7 @@ export function MessageList({
                         onDragStart={onDragStart}
                         onSwipeArchive={onSwipeArchive}
                         onSwipeToggleRead={onSwipeToggleRead}
+                        onDelete={onRowDelete}
                       />
                     )}
                   </div>

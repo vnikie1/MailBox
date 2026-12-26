@@ -11287,3 +11287,91 @@ Asked: _"commit and push changes"_.
   the only sixteen letters in four groups are the made-up `abcd efgh ijkl mnop` of the pictures
   and tests, and the only addresses added are test fixtures and TAC Security's public ones.
 - After the push, `main` and `origin/main` are the same commit.
+
+## 2026-12-26 — The visual refresh: a new look over the same app
+
+Asked: _"need to update the ui of the whole app and make it a bit modern and elegant, do an in depth
+research on it and start the work. Also look at modern apps and best looking design for apps to
+improve the whole ui and ux experience"_.
+
+The design, its sources and what was judgement rather than research are in
+`docs/08-visual-refresh.md`, which now wins over `docs/02` where they differ. This reverses the
+project's aim of reproducing macOS Mail's _look_; its structure, keyboard and behaviour are kept.
+
+### Added
+
+- **Command palette, `Ctrl+K`**: every action that applies, with its shortcut, and every mailbox.
+  Built from the shortcut table, so it cannot name a thing differently from Help. _Delete
+  permanently_ is left out on purpose.
+- **Quick actions on the row under the pointer**: archive, read or unread, Trash. That row only.
+- **Reply, Reply All and Forward at the end of the open message.**
+- `tests/e2e/contrast.spec.ts`, `commandPalette.spec.ts`, `rowActions.spec.ts`,
+  `tests/unit/commandPalette.test.ts`, and a narrow-window case in `searchFits.spec.ts`.
+- `IconButton` takes `prominent`, `Sheet` takes `placement="top"`, `Avatar` has an `xl`.
+
+### Changed
+
+- **The list and the reader are one rounded sheet on the window's canvas**, and the sidebar lies on
+  the canvas itself. Settings matches. Warm neutrals; in dark mode nearer surfaces are lighter,
+  where the sidebar used to be lighter than the mail.
+- **Selection is a tint of the accent everywhere**, not a solid block. The folder a drag is over
+  keeps the solid fill, because the user reported the faint one as a defect (see the sidebar's CSS).
+- **Sidebar icons are grey, and rows have a hover.** `docs/01` §3 forbids the hover; it was right
+  while every icon was the accent.
+- **The subject is the reader's title again**, as `docs/01` §5 had it before Phase 2 followed the
+  macOS 26 capture. The "1 Message" line is gone; a conversation still says how many it has.
+- **Rows are 88 tall, from 80**, about one fewer on screen at 900px. Compact and comfortable moved too.
+- **Contact photos are on by default**, and Flagged starts closed on a new install. Anyone who has
+  the app keeps their sidebar as it is, and will see the photos appear.
+- Wallpaper shows through at 18%, from 28%: a blue one turned the canvas blue.
+
+### Fixed
+
+- **The open folder's unread count was invisible in light mode**, white on grey.
+- **The message preview was 1.9:1** and in no test. Section titles, menu shortcuts and several notes
+  in the account assistant were in the same colour.
+- **_Show Contact Photos_ was forgotten at every launch.** It was the list's own state, never stored.
+- **Compact density clipped the last line of the preview**: 75 points of text in a 68-point row.
+- **The search field ran off the reader at 900px.** M43 fixed it at the default size only.
+- **A focused search field had two focus rings**, one inside the other; the recipient fields had
+  theirs round the caret alone.
+- **The shortcut sheet was one column**, taller than a small window. It was given a maximum width and
+  no width.
+- **A run of selected rows never merged into one shape**, as the code says it should: a rounded clip
+  around each row cut the corners the run had squared.
+- **The Settings navigation and Cc/Bcc were drawn in Arial.** A `<button>` does not inherit a
+  typeface; it does now, from one rule.
+- **With a theme pinned against Windows' own, the sidebar was grey**: DWM draws its material in
+  Windows' theme. The canvas is opaque there now. Found in the built app, not in a browser.
+
+### Incidents
+
+- **The first dark selection tint failed the new contrast test**: 4.0:1 for a menu's shortcut under a
+  yellow accent. The tint went from 24% to 20% and secondary text from 62% to 66%.
+- `.window-state.json` is not redirected by an isolated run, so it was backed up first and put back.
+- **The Rust half of the gate does not link on this machine by default.** Visual Studio 2026 was put
+  on it on 2026-12-22 without the desktop C++ libraries (`lib\x64` is missing from MSVC
+  14.52.37025), and rustc takes the newest Visual Studio it finds: `cannot open file 'msvcrt.lib'`.
+  The 2022 Build Tools beside it are whole, so the Rust checks were run after calling their
+  `vcvars64.bat`. Adding _Desktop development with C++_ to the 2026 install is the real cure.
+- **A failed build was taken for a good one.** The first `cargo build` of the day failed that way, but
+  its output went through `tail`, whose exit code is 0, and the app checked was the binary of
+  2026-11-26. Its interface comes from the dev server, so what was seen was current; the check was
+  repeated on a fresh build all the same. The same thing hid the gate's own exit code of 101 until
+  the log was read.
+
+### Verified
+
+- In the built app on Windows 11, with an empty store of its own: the material, the caption, the OS
+  accent, and light pinned on a dark desktop.
+- `npm run verify`: format, lint, stylelint, types, 476 unit tests and 194 browser tests. Its three Rust
+  steps separately, with the 2022 tools: clean, and every test passes.
+
+### Notes
+
+- **Not seen with real mail.** The isolated store was empty, so real HTML messages in the narrower
+  column and on the padded paper of dark mode have not been looked at.
+- **The caption still follows Windows' theme** when another is pinned: a dark strip over a light app.
+  It always has. Changing it means telling DWM, from Rust.
+- **The Store's screenshots and the site show the old look.**
+- The five committed baselines were replaced, after being looked at.

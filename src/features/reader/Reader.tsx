@@ -33,6 +33,7 @@ import { SelectionDeck } from './SelectionDeck'
 import { useMailStore } from '@/store/mail'
 import {
   Avatar,
+  Button,
   EmptyState,
   IconButton,
   Menu,
@@ -74,6 +75,14 @@ function addressLine(json: string | null): string {
   }
 }
 
+/** A subject without its Re: and Fwd:, which say nothing about whether it is the same one. */
+function bareSubject(subject: string): string {
+  return subject
+    .replace(/^(\s*(re|fwd?|aw|wg|sv|vs|tr)\s*(\[\d+\])?\s*:)+/i, '')
+    .trim()
+    .toLowerCase()
+}
+
 interface MessageViewProps {
   message: MessageFull
   now: Date
@@ -81,9 +90,21 @@ interface MessageViewProps {
   onToggle: () => void
   /** The newest message in a thread renders expanded and cannot be collapsed away. */
   collapsible: boolean
+  /** The title above the stack, to tell whether this message's own subject says anything new. */
+  threadSubject: string
+  /** The end of the conversation, where answering it is offered. */
+  last: boolean
 }
 
-function MessageView({ message, now, expanded, onToggle, collapsible }: MessageViewProps) {
+function MessageView({
+  message,
+  now,
+  expanded,
+  onToggle,
+  collapsible,
+  threadSubject,
+  last,
+}: MessageViewProps) {
   const [recipientsOpen, setRecipientsOpen] = useState(false)
   // Per message rather than per thread: opening an attachment on one message in a
   // conversation should not close one already open on another.
@@ -91,6 +112,10 @@ function MessageView({ message, now, expanded, onToggle, collapsible }: MessageV
   const [redirecting, setRedirecting] = useState(false)
   const toast = useToast()
   const sender = message.fromName ?? message.fromAddr ?? 'Unknown sender'
+  const ownSubject =
+    message.subject !== null && bareSubject(message.subject) !== bareSubject(threadSubject)
+      ? message.subject
+      : null
 
   return (
     <article
@@ -117,7 +142,7 @@ function MessageView({ message, now, expanded, onToggle, collapsible }: MessageV
         <Avatar
           name={sender}
           {...(message.fromAddr === null ? {} : { email: message.fromAddr })}
-          size="lg"
+          size="xl"
           className={styles.avatar}
         />
 
@@ -127,8 +152,11 @@ function MessageView({ message, now, expanded, onToggle, collapsible }: MessageV
             <span className={styles.address}>{message.fromAddr ?? ''}</span>
           </div>
 
-          {expanded && (
-            <span className={styles.messageSubject}>{message.subject ?? '(no subject)'}</span>
+          {/* Only where it differs. The conversation's subject is the title above the stack, and
+              repeating it under every sender was the same line four times in a four-message
+              thread. A subject somebody changed on the way is worth saying. */}
+          {expanded && ownSubject !== null && (
+            <span className={styles.messageSubject}>{ownSubject}</span>
           )}
 
           {expanded ? (
@@ -156,10 +184,6 @@ function MessageView({ message, now, expanded, onToggle, collapsible }: MessageV
         </div>
 
         <div className={styles.headerMeta}>
-          <span className={styles.date}>
-            {formatReaderDate(new Date(message.dateSent * 1000), now)}
-          </span>
-
           {/* docs/01 §5 — reply, reply-all and forward fade in when the header is hovered.
               They are always laid out; making them enter the layout would move the date
               leftward on hover, which standing rule 6 forbids. */}
@@ -286,6 +310,13 @@ function MessageView({ message, now, expanded, onToggle, collapsible }: MessageV
               />
             </TooltipGroup>
           </span>
+
+          {/* Last, so it ends on the column's edge. The actions are laid out whether or not they
+              are showing, and with the date before them there was a hole at the end of every
+              header, 130px wide. */}
+          <span className={styles.date}>
+            {formatReaderDate(new Date(message.dateSent * 1000), now)}
+          </span>
         </div>
       </header>
 
@@ -338,6 +369,38 @@ function MessageView({ message, now, expanded, onToggle, collapsible }: MessageV
             </div>
           )}
 
+          {last && (
+            <div className={styles.answer}>
+              <Button
+                variant="bordered"
+                icon={Reply}
+                onClick={() => {
+                  void composeOpen(message.id, 'reply')
+                }}
+              >
+                Reply
+              </Button>
+              <Button
+                variant="bordered"
+                icon={ReplyAll}
+                onClick={() => {
+                  void composeOpen(message.id, 'replyAll')
+                }}
+              >
+                Reply All
+              </Button>
+              <Button
+                variant="bordered"
+                icon={Forward}
+                onClick={() => {
+                  void composeOpen(message.id, 'forward')
+                }}
+              >
+                Forward
+              </Button>
+            </div>
+          )}
+
           {previewing !== null && (
             <AttachmentPreview
               attachmentId={previewing.id}
@@ -368,10 +431,10 @@ function MessageView({ message, now, expanded, onToggle, collapsible }: MessageV
  * fifteen-message thread readable instead of a wall, and it is the one most Windows
  * clients skip in favour of showing only the latest message.
  *
- * The subject is NOT a large title above the header. docs/01 §5 draws it that way and
- * docs/02 §6.4 gives it title2, but macOS 26 puts it as the second line of the header
- * block, under the sender and above the recipients. The reference is unambiguous, so the
- * reference wins; the departure is recorded in docs/PHASE-2-VERIFICATION.md.
+ * The subject is the title of the pane, above the stack. docs/01 §5 always drew it that way;
+ * from Phase 2 it was instead the second line of the header block, at body size, because
+ * macOS 26 puts it there. docs/08 §5 went back: a reader with nothing in it larger than 13px
+ * has no place for the eye to start.
  *
  * The pane carries the action toolbar as its own header, at the shared toolbar height, so
  * it lines up with the sidebar's and the list's.
@@ -402,6 +465,9 @@ export function Reader({ toolbar }: ReaderProps) {
   useMarkRead(messages)
 
   const newestId = messages[messages.length - 1]?.id
+
+  // The first message's, which is the one without the Re:.
+  const threadSubject = messages[0]?.subject ?? '(no subject)'
 
   // Ctrl+↑ / Ctrl+↓, dispatched from the shell into the store. `null` means the newest, which
   // is the one expanded by default, so the position only becomes explicit once somebody moves.
@@ -434,14 +500,13 @@ export function Reader({ toolbar }: ReaderProps) {
         <SelectionDeck ids={selectedMessageIds} />
       ) : messages.length > 0 ? (
         <>
-          <div className={styles.countRow}>
-            <span className={styles.count}>
-              {messages.length} {messages.length === 1 ? 'Message' : 'Messages'}
-            </span>
-          </div>
-
           <ScrollArea className={styles.reader}>
             <div className={styles.sheet}>
+              <div className={styles.titleBlock}>
+                <h2 className={styles.title}>{threadSubject}</h2>
+                {messages.length > 1 && <p className={styles.count}>{messages.length} messages</p>}
+              </div>
+
               {messages.some((message) => message.flagged) && (
                 <div className={styles.banner} data-tone="flag">
                   {/* A flag, not the shield Junk uses: the banner said "flagged" in the one
@@ -462,6 +527,8 @@ export function Reader({ toolbar }: ReaderProps) {
                     expandedIds.includes(message.id)
                   }
                   collapsible={message.id !== newestId}
+                  threadSubject={threadSubject}
+                  last={message.id === newestId}
                   onToggle={() => {
                     setExpandedIds((current) =>
                       current.includes(message.id)

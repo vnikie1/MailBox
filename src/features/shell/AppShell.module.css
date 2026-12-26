@@ -1,28 +1,27 @@
-/* docs/01 §1. */
+/* docs/01 §1, laid out as docs/08 §1: a canvas, and one sheet on it. */
 
+/**
+ * The canvas. The window's DWM material shows through it, and the sidebar lies directly on it
+ * with no surface of its own.
+ */
 .window {
   display: flex;
   flex-direction: column;
   height: 100%;
   overflow: hidden;
+  background: var(--bg-canvas);
 }
 
 /**
  * Each pane draws its own header at --toolbar-height, and they line up into one band. The
  * system caption Windows draws sits above that — see src-tauri/src/platform/mod.rs for why
- * that caption is not ours — and Mica shows through both, which is the nearest this can
- * get to macOS's unified titlebar.
+ * that caption is not ours.
  */
 
 .body {
   display: flex;
   flex: 1 1 auto;
   min-height: 0;
-}
-
-/* docs/01 §1 "Alternate layout" — full-width list on top, reader below. */
-.classic {
-  flex-wrap: wrap;
 }
 
 .sidebarPane {
@@ -32,36 +31,88 @@
   overflow: hidden;
 }
 
+/* The one-pane layout, where the mailboxes are the whole window rather than a column of it. */
+.sidebarPaneFull {
+  flex: 1 1 auto;
+  height: auto;
+  min-height: 0;
+}
+
+/**
+ * The content sheet: the list and the reader on one surface, because they are one thing — what
+ * you are reading and where you found it. Two cards with a gap between them were the other
+ * option, and they turn the space between two halves of a task into the loudest line on screen.
+ *
+ * Its edge is a ring, not a shadow (standing rule 4) and not a border, which would take a pixel
+ * out of the layout.
+ */
+.sheet {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0 var(--sheet-inset) var(--sheet-inset) 0;
+  overflow: hidden;
+  background: var(--bg-content);
+  border-radius: var(--content-sheet-radius);
+  box-shadow: var(--ring-sheet);
+}
+
+/* No sidebar beside it, so the canvas shows evenly on both sides. */
+.sheetAlone {
+  margin-left: var(--sheet-inset);
+}
+
+/* One pane at a time, under the back bar: there is no room to spend on a frame. */
+.sheetFull {
+  margin: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.stacked {
+  flex-direction: column;
+}
+
 .listPane {
   display: flex;
-  flex: 0 0 auto;
-  min-width: 0;
+  flex: 0 1 auto;
+  min-width: var(--list-min-width);
   height: 100%;
 }
 
 .readerPane {
   display: flex;
+  flex: 1 1 0;
+  min-width: var(--reader-min-width);
+  height: 100%;
+}
+
+.sheetFull .listPane,
+.sheetFull .readerPane {
   flex: 1 1 auto;
   min-width: 0;
-  height: 100%;
-  background: var(--bg-content);
+}
+
+/* docs/01 §1 "Alternate layout" — full-width list on top, reader below. */
+.classic {
+  flex-direction: column;
+}
+
+.classic .listPane,
+.classic .readerPane {
+  flex: 1 1 0;
+  height: auto;
+  min-height: 0;
+}
+
+.classic .readerPane {
+  border-top: var(--hairline) solid var(--separator);
 }
 
 .backBar {
   display: flex;
-  flex: 0 0 100%;
+  flex: 0 0 auto;
   align-items: center;
   height: var(--sidebar-row-height);
   padding: 0 var(--sp-4);
-}
-
-.classic .listPane {
-  flex: 0 0 100%;
-  height: 50%;
-}
-
-.classic .readerPane {
-  flex: 0 0 100%;
-  height: 50%;
-  border-top: var(--hairline) solid var(--separator);
 }

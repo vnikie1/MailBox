@@ -109,12 +109,13 @@ test.describe('per-account colour', () => {
     await expect(favourites.locator('[data-account]').first()).toBeVisible()
   })
 
-  test('an account with no colour keeps the accent, rather than an empty attribute', async ({
+  test('an account with no colour keeps the quiet icon, rather than an empty attribute', async ({
     page,
   }) => {
     // The default state, and the one the committed visual baselines are of. `data-account` is
     // selected on by existence, so a row that carried it empty would match nothing in the
-    // palette and lose the accent to an unset custom property.
+    // palette and lose its colour to an unset custom property. The colour it keeps is the
+    // sidebar's ordinary one, which has been grey rather than the accent since docs/08 §3.
     await page.goto('/')
     await expect(page.getByRole('listbox', { name: 'Messages' })).toBeVisible()
 
@@ -128,6 +129,6 @@ test.describe('per-account colour', () => {
       .first()
       .locator('svg.lucide-inbox')
 
-    await expect(inbox).toHaveCSS('color', await resolved(page, '--accent'))
+    await expect(inbox).toHaveCSS('color', await resolved(page, '--label-2'))
   })
 })

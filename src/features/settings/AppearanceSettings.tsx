@@ -200,7 +200,7 @@ export function AppearanceSettings() {
         <Field
           label="Translucency"
           htmlFor="translucency"
-          hint="The sidebar and toolbar pick up a tint of whatever is behind the window. Turning it off costs nothing in appearance terms and can help where the effect is expensive to draw."
+          hint="The sidebar picks up a faint tint of your desktop wallpaper. Turning it off costs nothing in appearance terms and can help where the effect is expensive to draw."
         >
           <Select
             id="translucency"

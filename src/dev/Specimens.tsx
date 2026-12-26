@@ -364,6 +364,7 @@ export function Specimens() {
           <Avatar name="Ada Lovelace" size="sm" />
           <Avatar name="Ada Lovelace" size="md" />
           <Avatar name="Ada Lovelace" size="lg" />
+          <Avatar name="Ada Lovelace" size="xl" />
         </Row>
         <Row label="Fallbacks">
           <Avatar name="Grace" />

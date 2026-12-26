@@ -76,7 +76,7 @@
 .shortcut {
   flex: 0 0 auto;
   margin-left: var(--menu-shortcut-gap);
-  color: var(--label-3);
+  color: var(--label-2);
 }
 
 .chevron {
@@ -106,7 +106,7 @@
 /* docs/02 §6.6 — grouped with --t-footnote headers. */
 .sectionLabel {
   padding: var(--sp-2) var(--menu-item-pad-x) var(--sp-1);
-  color: var(--label-3);
+  color: var(--label-2);
   font-size: var(--t-footnote-size);
   font-weight: var(--t-footnote-weight);
   line-height: var(--t-footnote-leading);
@@ -118,8 +118,8 @@
 }
 
 /**
- * The highlight. docs/02 §6.9 — hover is the accent with --accent-fg text, and the
- * shortcut hint inherits rather than staying grey.
+ * The highlight: the selection tint, with the text in its own colours. docs/08 §4 — docs/02 §6.9
+ * has the accent with --accent-fg text, which made a menu flash solid blue under a moving pointer.
  *
  * Keyed off :focus rather than :hover because Floating UI moves DOM focus as you arrow
  * through a menu, and macOS highlights the keyboard row identically to the hovered one.
@@ -127,24 +127,20 @@
  */
 .item:hover:not(:disabled),
 .item:focus:not(:disabled) {
-  color: var(--accent-fg);
-
-  /* focus-ring-exempt: this block *is* the focus appearance — the accent fill below replaces
-   * the ring, and drawing both would double it. */
-  background: var(--accent);
+  /* focus-ring-exempt: this block *is* the focus appearance — the tint below replaces the
+   * ring, and drawing both would double it. */
+  background: var(--fill-selected);
   outline: none;
 }
 
 .item[data-open] {
-  color: var(--accent-fg);
-  background: var(--accent);
+  background: var(--fill-selected);
 }
 
-.item:hover:not(:disabled) .shortcut,
-.item:focus:not(:disabled) .shortcut,
-.item:hover:not(:disabled) .chevron,
-.item:focus:not(:disabled) .chevron {
-  color: inherit;
+/* Red on red rather than red on the accent: the one row where the colour is the warning. */
+.destructive:hover:not(:disabled),
+.destructive:focus:not(:disabled) {
+  background: color-mix(in srgb, var(--destructive) var(--tint-subtle), transparent);
 }
 
 /* The right-click region of ContextMenu. It must not become a layout box of its own —

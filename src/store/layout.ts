@@ -34,6 +34,8 @@ interface LayoutState {
   /** docs/01 §1 "Alternate layout" — list on top, reader below. */
   classicLayout: boolean
   previewLines: PreviewLines
+  /** docs/01 §4 — View ▸ Show Contact Photos. */
+  showPhotos: boolean
   /** Sidebar sections and mailboxes the user has opened, by id. */
   collapsedSections: string[]
 
@@ -48,6 +50,7 @@ interface LayoutState {
   toggleSidebar: () => void
   toggleClassicLayout: () => void
   setPreviewLines: (lines: PreviewLines) => void
+  toggleShowPhotos: () => void
   toggleSection: (id: string) => void
   setSort: (field: SortField) => void
   toggleSortDirection: () => void
@@ -64,13 +67,18 @@ export const useLayoutStore = create<LayoutState>()(
       sidebarCollapsed: false,
       classicLayout: false,
       previewLines: 2,
+      // On, and remembered. It was a piece of the list's own state, off at every launch, so the
+      // menu's tick lasted until the window closed. A face or its initials is the fastest way to
+      // tell who a row is from. docs/08 §5.
+      showPhotos: true,
       sortField: 'date',
       sortAscending: false,
       unreadOnly: false,
       // The reference has these two closed on a fresh install; leaving every unified row
       // open fills a third of the sidebar with per-account duplicates before the user has
-      // touched anything.
-      collapsedSections: ['all-drafts', 'all-sent'],
+      // touched anything. Flagged for the same reason: seven colours nobody has used yet were
+      // the second thing in the sidebar.
+      collapsedSections: ['all-drafts', 'all-sent', 'flagged'],
 
       setSidebarWidth: (width) => {
         set({ sidebarWidth: clamp(width, SIDEBAR_MIN, SIDEBAR_MAX) })
@@ -86,6 +94,9 @@ export const useLayoutStore = create<LayoutState>()(
       },
       setPreviewLines: (previewLines) => {
         set({ previewLines })
+      },
+      toggleShowPhotos: () => {
+        set((state) => ({ showPhotos: !state.showPhotos }))
       },
       // Choosing the field you are already sorted by flips the direction, which is what
       // every list on both platforms does and saves a second menu trip.

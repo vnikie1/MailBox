@@ -5,7 +5,6 @@
   gap: var(--tokenfield-gap);
   align-items: flex-start;
   min-width: 0;
-  padding: var(--sp-2) 0;
 }
 
 /* docs/02 §6.7 — label fixed 60 wide, right-aligned, so To/Cc/Bcc stack into a column
@@ -44,7 +43,9 @@
   align-items: center;
   min-width: 0;
   min-height: var(--tokenfield-row-height);
-  padding: 0 var(--field-pad-x);
+
+  /* Above and below too, or a second line of chips sits on the field's edge. */
+  padding: var(--sp-2) var(--field-pad-x);
   background: var(--fill-hover);
   border-radius: var(--field-radius);
 }
@@ -75,6 +76,16 @@
   background: none;
   border: 0;
   user-select: text;
+}
+
+/* focus-ring-exempt: the whole field takes the ring, as a text field's does. It was round the caret
+ * alone, a box within the box. */
+.input:focus-visible {
+  box-shadow: none;
+}
+
+.body:has(.input:focus-visible) {
+  box-shadow: var(--focus-ring);
 }
 
 .input::placeholder {
@@ -138,7 +149,7 @@
 
 .suggestion:hover,
 .highlighted {
-  background: var(--fill-hover);
+  background: var(--fill-selected);
 }
 
 /* A chip that can be dragged to another field. Without `touch-action` a touch or pen press

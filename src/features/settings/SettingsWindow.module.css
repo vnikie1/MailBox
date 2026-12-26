@@ -6,7 +6,10 @@
   height: 100vh;
   overflow: hidden;
   color: var(--label-1);
-  background: var(--bg-content);
+
+  /* The same canvas and sheet as the main window. Opaque: this window asks for no DWM material,
+   * so there is nothing behind a translucent one. */
+  background: var(--bg-canvas-opaque);
 }
 
 /* The pane list. Sidebar-coloured, like the mailbox list next door, so the two windows read as
@@ -17,8 +20,6 @@
   gap: var(--sp-1);
   padding: var(--settings-nav-pad);
   overflow-y: auto;
-  background: var(--bg-sidebar);
-  border-right: var(--hairline) solid var(--separator);
 }
 
 .navItem {
@@ -28,12 +29,19 @@
   height: var(--settings-nav-row-height);
   padding: 0 var(--sp-3);
   color: var(--label-1);
-  font-size: var(--t-subhead-size);
+  font-size: var(--t-body-size);
   text-align: left;
   background: none;
   border: 0;
   border-radius: var(--settings-nav-row-radius);
   cursor: default;
+}
+
+.navIcon {
+  flex: none;
+  width: var(--settings-nav-icon);
+  height: var(--settings-nav-icon);
+  color: var(--label-2);
 }
 
 .navItem:hover {
@@ -46,21 +54,17 @@
 }
 
 .navItem[aria-current='true'] {
-  color: var(--accent-fg);
-  background: var(--accent);
+  background: var(--fill-selected);
+}
+
+.navItem[aria-current='true'] .navIcon {
+  color: var(--accent);
 }
 
 /* The selection goes quiet when the window is not the active one, as everything else in the
    app does. docs/01 §9.11. */
 :global([data-window-inactive]) .navItem[aria-current='true'] {
-  color: var(--label-1);
   background: var(--fill-selected-inactive);
-}
-
-.navIcon {
-  flex: none;
-  width: var(--settings-nav-icon);
-  height: var(--settings-nav-icon);
 }
 
 /**
@@ -72,9 +76,13 @@
  * and only that pane moved.
  */
 .pane {
-  padding: var(--settings-pane-pad);
+  margin: 0 var(--sheet-inset) var(--sheet-inset) 0;
+  padding: var(--settings-pane-pad) var(--sp-9);
   overflow-y: auto;
   scrollbar-gutter: stable;
+  background: var(--bg-content);
+  border-radius: var(--content-sheet-radius);
+  box-shadow: var(--ring-sheet);
 }
 
 /* The content column, held to a readable width and pinned left rather than centred: a form

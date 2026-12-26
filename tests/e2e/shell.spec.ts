@@ -108,9 +108,9 @@ test.describe('window shell', () => {
     const sidebarRow = await page.getByRole('treeitem').first().boundingBox()
     expect(sidebarRow?.height).toBe(32)
 
-    // docs/02 §6.3, likewise — a two-line-preview row is 80, not 78.
+    // docs/08 §5 — four lines of text and the air round them. 80 until then, of which text took 78.
     const listRow = await page.getByRole('option').first().boundingBox()
-    expect(listRow?.height).toBe(80)
+    expect(listRow?.height).toBe(88)
   })
 
   test('virtualises the list rather than mounting two thousand rows', async ({ page }) => {
@@ -145,13 +145,16 @@ test.describe('window shell', () => {
     expect(secondSelected).not.toBe(firstSelected)
   })
 
-  test('a selected row keeps the accent while the pointer is still on it', async ({ page }) => {
+  test('a selected row keeps its accent tint while the pointer is still on it', async ({
+    page,
+  }) => {
     // Reported from using the app: ctrl-clicking a run of messages left the row under the
     // cursor grey, and it turned the theme colour only once the pointer moved away.
     //
     // The cause was specificity, not logic, which is why this asserts the computed colour
     // rather than a class: `.row.selected:hover` outranked `.messageListFocused .selected`,
-    // so hovering quietly replaced the accent with the neutral unfocused fill. Every rule
+    // so hovering quietly replaced the accent with the neutral unfocused fill. (The accent is a
+    // tint since docs/08 §4, and the same mistake would lose it the same way.) Every rule
     // involved was correct on its own.
     await page.goto('/')
     await ready(page)
@@ -160,12 +163,12 @@ test.describe('window shell', () => {
     await row.click()
     await row.hover()
 
-    await expect(row).toHaveCSS('background-color', await resolved(page, '--accent'))
+    await expect(row).toHaveCSS('background-color', await resolved(page, '--fill-selected'))
   })
 
   test('each flag colour in the sidebar is drawn in its own colour', async ({ page }) => {
     // Reported from using the app: every colour under Flagged drew the same orange flag,
-    // because the sidebar paints all its icons with --accent. The one thing those seven rows
+    // because the sidebar painted all its icons with --accent. The one thing those seven rows
     // exist to tell apart was the one thing they did not show.
     await page.goto('/')
     await ready(page)

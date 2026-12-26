@@ -93,7 +93,12 @@ export function Toolbar({
           <Tooltip
             content="New Message"
             trigger={
-              <IconButton icon={PenSquare} label="New Message" onClick={actions.newMessage} />
+              <IconButton
+                icon={PenSquare}
+                label="New Message"
+                prominent
+                onClick={actions.newMessage}
+              />
             }
           />
         </div>

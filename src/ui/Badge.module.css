@@ -14,5 +14,8 @@
 }
 
 .selected {
-  color: var(--accent-fg);
+  /* On the selection tint, where the ground is still light. It was --accent-fg, for the solid
+   * accent fill the row had when focused — and on the grey fill it had the rest of the time,
+   * white on grey, which hid the open folder's unread count. */
+  color: var(--label-1);
 }

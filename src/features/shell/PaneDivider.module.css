@@ -19,6 +19,16 @@
   inset: 0;
   background: var(--separator);
   pointer-events: none;
+  transition: background-color var(--dur-fast) var(--ease-out);
+}
+
+.quiet .rule {
+  background: transparent;
+}
+
+/* It can be dragged, and at rest nothing says so but the cursor. */
+.divider:hover .rule {
+  background: var(--label-3);
 }
 
 /* The grab area, spilling either side of the rule without displacing anything. */

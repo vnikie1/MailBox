@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { AccountRow } from '@/lib/generated/AccountRow'
 import type { MailboxRow } from '@/lib/generated/MailboxRow'
 import { cx } from '@/lib/cx'
+import { rankName } from '@/lib/rank'
 import { Sheet, TextField } from '@/ui'
 
 import styles from './MailboxPicker.module.css'
@@ -33,30 +34,6 @@ export interface MailboxPickerProps {
  * scrolled out of sight. Someone who knows the folder's name should not have to find it.
  */
 
-/**
- * Ranks a mailbox against what has been typed.
- *
- * Higher is better, `null` means no match. The ordering matters more than it looks: a prefix
- * match ranks above a contained match, so typing "arch" puts Archive first rather than
- * "Research Notes" — otherwise the top result changes under the user between keystrokes, and
- * Enter sends the mail somewhere they did not look at.
- */
-function score(name: string, query: string): number | null {
-  const haystack = name.toLowerCase()
-  const needle = query.toLowerCase()
-
-  if (needle === '') return 0
-  if (haystack === needle) return 4
-  if (haystack.startsWith(needle)) return 3
-
-  // A word inside the name — "Bank" in "HDFC Bank" — ranks above a match in the middle of a
-  // word, which is usually a coincidence.
-  if (haystack.split(/[\s/\\-]+/).some((word) => word.startsWith(needle))) return 2
-  if (haystack.includes(needle)) return 1
-
-  return null
-}
-
 export function MailboxPicker({
   open,
   onOpenChange,
@@ -86,7 +63,7 @@ export function MailboxPicker({
     }))
 
     return named
-      .map((entry) => ({ ...entry, rank: score(entry.mailbox.displayName, query.trim()) }))
+      .map((entry) => ({ ...entry, rank: rankName(entry.mailbox.displayName, query.trim()) }))
       .filter((entry): entry is typeof entry & { rank: number } => entry.rank !== null)
       .sort((a, b) => b.rank - a.rank || a.mailbox.displayName.localeCompare(b.mailbox.displayName))
       .slice(0, 40)

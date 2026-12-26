@@ -10,7 +10,7 @@ import {
   type ReactNode,
 } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { AlertTriangle, ChevronRight, PanelLeft, Settings } from 'lucide-react'
+import { AlertTriangle, ChevronRight, Command, PanelLeft, Settings } from 'lucide-react'
 
 import { cx } from '@/lib/cx'
 import { favouriteMove, mailboxSetFavourite, reasonFor } from '@/lib/ipc'
@@ -339,8 +339,8 @@ function SidebarRow({
  *
  * Three things here are deliberate and easy to undo by accident:
  *
- *  - **No hover highlight.** docs/01 §3 is explicit, and it is most of why the sidebar
- *    reads as calm rather than as a menu. Windows apps add one by reflex.
+ *  - **The icons are quiet**, and only the selected row's takes the accent. That is what lets
+ *    the rows have a hover, which docs/01 §3 forbids: see Sidebar.module.css.
  *  - **The badge is laid out even at zero**, where it renders nothing. Reserving the space
  *    means a count arriving does not shove the label leftward — standing rule 6.
  *  - **A drop target is a fill, not a border.** docs/02 §6.2 asks for the accent at 25%
@@ -350,8 +350,8 @@ function SidebarRow({
  *  - **Selection is keyed by row, not by mailbox.** The same mailbox appears twice in the
  *    tree — under All Inboxes and in its account's section — so keying off the mailbox id
  *    highlighted every copy at once.
- *  - **Selection has three states, not two.** Solid accent when the sidebar itself has
- *    focus, a quiet fill when focus is in another pane, grey when the window is inactive.
+ *  - **Selection has three states, not two.** A tint of the accent when the sidebar itself has
+ *    focus, a neutral fill when focus is in another pane, grey when the window is inactive.
  *    The macOS 26 reference captures the middle one, which is what made it look at first
  *    as though the spec's solid-accent selection had been dropped.
  *  - **Favourites move without anything else moving.** A favourite dragged, or moved with
@@ -362,6 +362,8 @@ function SidebarRow({
 export interface SidebarProps {
   /** Opens Settings. Optional so the component gallery can render the sidebar alone. */
   onOpenSettings?: (() => void) | undefined
+  /** Opens the command palette. Optional for the same reason. */
+  onOpenPalette?: (() => void) | undefined
   /**
    * The right-click menu, built from the row it will act on.
    *
@@ -371,7 +373,7 @@ export interface SidebarProps {
   contextMenu?: ((node: SidebarNode) => ReactNode) | undefined
 }
 
-export function Sidebar({ onOpenSettings, contextMenu }: SidebarProps) {
+export function Sidebar({ onOpenSettings, onOpenPalette, contextMenu }: SidebarProps) {
   const accountsQuery = useAccounts()
   const mailboxesQuery = useMailboxes()
   const favouritesQuery = useFavourites()
@@ -601,18 +603,26 @@ export function Sidebar({ onOpenSettings, contextMenu }: SidebarProps) {
       {/* The pane's own header, at the shared toolbar height, so the three pane headers
           line up into one band the way assets/reference/ shows. */}
       <header className={styles.header} data-tauri-drag-region>
-        {onOpenSettings && (
-          <Tooltip
-            content="Settings"
-            trigger={<IconButton icon={Settings} label="Settings" onClick={onOpenSettings} />}
-          />
-        )}
+        <span className={styles.headerLead}>
+          {onOpenSettings && (
+            <Tooltip
+              content="Settings"
+              trigger={<IconButton icon={Settings} label="Settings" onClick={onOpenSettings} />}
+            />
+          )}
+          {onOpenPalette && (
+            <Tooltip
+              content="Command palette (Ctrl+K)"
+              trigger={
+                <IconButton icon={Command} label="Command palette" onClick={onOpenPalette} />
+              }
+            />
+          )}
+        </span>
 
         <Tooltip
           content="Hide sidebar"
-          trigger={
-            <IconButton icon={PanelLeft} label="Hide sidebar" toggled onClick={toggleSidebar} />
-          }
+          trigger={<IconButton icon={PanelLeft} label="Hide sidebar" onClick={toggleSidebar} />}
         />
       </header>
 

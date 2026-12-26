@@ -20,7 +20,6 @@
   align-items: center;
   height: var(--compose-toolbar-height);
   padding: 0 var(--compose-header-pad-x);
-  border-bottom: var(--hairline) solid var(--separator);
 }
 
 .spacer {
@@ -31,7 +30,8 @@
   display: flex;
   flex: 0 0 auto;
   flex-direction: column;
-  padding: 0 var(--compose-header-pad-x);
+  gap: var(--compose-row-gap);
+  padding: 0 var(--compose-header-pad-x) var(--sp-4);
   border-bottom: var(--hairline) solid var(--separator);
 }
 
@@ -42,6 +42,9 @@
 .copiesToggle {
   align-self: flex-start;
   height: var(--compose-row-height);
+
+  /* Under the fields it adds to, not under their labels. */
+  margin-left: calc(var(--compose-label-width) + var(--tokenfield-gap));
   padding: 0;
   color: var(--label-2);
   font-size: var(--t-footnote-size);

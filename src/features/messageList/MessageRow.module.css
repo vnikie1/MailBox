@@ -8,11 +8,11 @@
 
 .row {
   display: flex;
-  gap: var(--sp-1);
+  gap: var(--list-row-gap);
   align-items: flex-start;
   width: 100%;
   height: 100%;
-  padding: var(--sp-4) var(--list-row-pad-right) var(--sp-4) var(--sp-4);
+  padding: var(--list-row-pad-y) var(--list-row-pad-right) var(--list-row-pad-y) var(--sp-2);
   border-radius: var(--list-row-radius);
   cursor: default;
   user-select: none;
@@ -24,7 +24,9 @@
   display: flex;
   flex: 0 0 var(--list-gutter);
   justify-content: center;
-  padding-top: var(--sp-2);
+
+  /* Centred on the sender's line, whatever the density makes that. */
+  padding-top: calc((var(--t-body-size) * var(--t-body-leading) - var(--list-unread-dot)) / 2);
 }
 
 .dot {
@@ -35,13 +37,15 @@
 }
 
 .photo {
-  margin-right: var(--sp-3);
+  margin-top: var(--sp-1);
+  margin-right: var(--sp-2);
 }
 
 .content {
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;
+  gap: var(--list-row-line-gap);
   min-width: 0;
 }
 
@@ -57,7 +61,9 @@
   overflow: hidden;
   color: var(--label-1);
   font-size: var(--t-body-size);
-  font-weight: var(--t-body-weight);
+
+  /* A step above the subject even when read: who it is from is what a list is scanned for. */
+  font-weight: var(--t-sender-weight);
   line-height: var(--t-body-leading);
   letter-spacing: var(--t-body-tracking);
   white-space: nowrap;
@@ -84,9 +90,9 @@
   flex: 0 0 auto;
   margin-left: auto;
   color: var(--label-2);
-  font-size: var(--t-subhead-size);
-  line-height: var(--t-subhead-leading);
-  letter-spacing: var(--t-subhead-tracking);
+  font-size: var(--t-footnote-size);
+  line-height: var(--t-footnote-leading);
+  letter-spacing: 0;
   white-space: nowrap;
 }
 
@@ -148,10 +154,13 @@
   display: -webkit-box;
   margin: 0;
   overflow: hidden;
-  color: var(--label-3);
-  font-size: var(--t-body-size);
-  line-height: var(--t-body-leading);
-  letter-spacing: var(--t-body-tracking);
+  color: var(--label-2);
+
+  /* A size down rather than a shade fainter. It was the body size in --label-3, which measured
+   * 1.9:1 — the text most of the list is made of, and nobody could read it. */
+  font-size: var(--t-subhead-size);
+  line-height: var(--t-preview-leading);
+  letter-spacing: var(--t-subhead-tracking);
   -webkit-box-orient: vertical;
 }
 
@@ -171,8 +180,8 @@
 }
 
 /**
- * Selection. docs/02 §6.3: accent fill with every piece of text turning --accent-fg when
- * the list has focus, a neutral fill keeping normal colours when it does not.
+ * Selection. docs/08 §4: a tint of the accent when the list has focus, a neutral fill when it does
+ * not. docs/02 §6.3 asks for a solid accent with every piece of text turning --accent-fg.
  *
  * A contiguous run merges into one block: only the first row keeps its top corners and
  * only the last keeps its bottom ones, so five selected rows read as one shape rather than
@@ -181,6 +190,12 @@
 .selected {
   background: var(--fill-selected-inactive);
   border-radius: 0;
+}
+
+/* A disc of the pane's own colour. The tints are chosen to sit on the pane, and on a selection
+ * that is itself a tint the blue one vanished. */
+.row.selected .photo {
+  background: var(--bg-content);
 }
 
 .runStart {
@@ -193,25 +208,17 @@
   border-bottom-right-radius: var(--list-row-radius);
 }
 
+/* The list has the focus: the same row, tinted with the accent. The text keeps its own colours, so
+ * a selected message reads like any other instead of turning into a solid block. docs/08 §4. */
 :global(.messageListFocused) .selected {
-  background: var(--accent);
+  background: var(--fill-selected);
 }
 
-:global(.messageListFocused) .selected .sender,
-:global(.messageListFocused) .selected .subject,
-:global(.messageListFocused) .selected .preview,
-:global(.messageListFocused) .selected .date,
-:global(.messageListFocused) .selected .icon,
-:global(.messageListFocused) .selected .count {
-  color: var(--accent-fg);
-}
-
-:global(.messageListFocused) .selected .dot {
-  background: var(--accent-fg);
-}
-
-:global(.messageListFocused) .selected .count {
-  background: color-mix(in srgb, var(--accent-fg) var(--tint-token), transparent);
+/* Reached by keyboard: a ring as well, because a tint against a grey is not a difference everybody
+ * can see. Inside the row, so it is not clipped by the next one. On a row selected by itself, which
+ * is the only kind the arrow keys make; round each row of a run it was a ladder. */
+:global(.messageListFocused):focus-visible .selected.runStart.runEnd {
+  box-shadow: inset 0 0 0 var(--selection-ring) var(--accent);
 }
 
 /**
@@ -226,9 +233,10 @@
   width: 100%;
   height: 100%;
 
-  /* The row is displaced past its own edges; without this it draws over its neighbours. */
+  /* The row is displaced past its own edges; without this it draws over its neighbours. Square,
+   * not rounded: rounding it cut the corners the merged run above had just squared off, and five
+   * selected rows drew as five after all. */
   overflow: hidden;
-  border-radius: var(--list-row-radius);
 }
 
 .behind {
@@ -271,4 +279,22 @@
 
 .sliding[data-swiping] {
   transition: none;
+}
+
+/**
+ * Quick actions, over the date of the row the pointer is on. docs/08 §6.
+ *
+ * Laid over the row rather than into it, so nothing in the row moves (standing rule 6), and on an
+ * opaque ground with a ring, because what is under it is text. No shadow: standing rule 4.
+ */
+.quickActions {
+  position: absolute;
+  top: var(--row-actions-inset);
+  right: var(--row-actions-inset);
+  display: flex;
+  gap: var(--sp-1);
+  padding: var(--row-actions-pad);
+  background: var(--bg-menu-opaque);
+  border-radius: var(--r-md);
+  box-shadow: var(--ring-sheet);
 }

@@ -44,7 +44,7 @@
  * that looks chosen — two different affordances here is how people press Enter on one row
  * while looking at another. */
 .highlighted {
-  background: var(--fill-selected-inactive);
+  background: var(--fill-selected);
 }
 
 .empty {

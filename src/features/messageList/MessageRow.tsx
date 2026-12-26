@@ -1,10 +1,10 @@
-import { memo, useRef } from 'react'
-import { Archive, CornerUpLeft, Flag, MailOpen, Paperclip } from 'lucide-react'
+import { memo, useRef, useState } from 'react'
+import { Archive, CornerUpLeft, Flag, Mail, MailOpen, Paperclip, Trash2 } from 'lucide-react'
 
 import type { MessageRow as MessageRowData } from '@/lib/generated/MessageRow'
 import { formatRowDate } from '@/lib/date'
 import { cx } from '@/lib/cx'
-import { Avatar } from '@/ui'
+import { Avatar, IconButton } from '@/ui'
 
 import { receivedAt, rowElementId, senderLabel, subjectLabel } from './rows'
 import { useSwipe } from './useSwipe'
@@ -26,6 +26,8 @@ export interface MessageRowProps {
   onSwipeArchive: (id: number) => void
   /** Swipe left. Read/unread, which is reversible by doing it again. */
   onSwipeToggleRead: (id: number) => void
+  /** To the Trash, from the row's quick actions. */
+  onDelete: (id: number) => void
 }
 
 /**
@@ -51,7 +53,11 @@ export const MessageRow = memo(function MessageRow({
   onDragStart,
   onSwipeArchive,
   onSwipeToggleRead,
+  onDelete,
 }: MessageRowProps) {
+  // State rather than a :hover rule so the buttons exist only under the pointer. Three icons in
+  // every row is seventy-five of them in a list that has to scroll at 60fps.
+  const [hovered, setHovered] = useState(false)
   const unread = !message.seen
   const sender = senderLabel(message)
   const subject = subjectLabel(message)
@@ -125,6 +131,12 @@ export const MessageRow = memo(function MessageRow({
         className={styles.sliding}
         style={swipe.offset === 0 ? undefined : { transform: `translateX(${swipe.offset}px)` }}
         data-swiping={swipe.offset === 0 ? undefined : ''}
+        onMouseEnter={() => {
+          setHovered(true)
+        }}
+        onMouseLeave={() => {
+          setHovered(false)
+        }}
       >
         <div
           role="option"
@@ -206,7 +218,7 @@ export const MessageRow = memo(function MessageRow({
             <Avatar
               {...(message.fromName === null ? {} : { name: message.fromName })}
               {...(message.fromAddr === null ? {} : { email: message.fromAddr })}
-              size="md"
+              size="lg"
               className={styles.photo}
             />
           )}
@@ -239,6 +251,52 @@ export const MessageRow = memo(function MessageRow({
             )}
           </div>
         </div>
+
+        {/* Beside the row rather than inside it: an option may not contain buttons, and a press
+            on one must not start the row's selection or its drag. Pointer only, and hidden from
+            the accessibility tree and the Tab order — each has a shortcut (Ctrl+Shift+A, Ctrl+U,
+            Delete) that acts on the row the keyboard is on, which this one never is. */}
+        {hovered && swipe.offset === 0 && (
+          <div
+            className={styles.quickActions}
+            aria-hidden="true"
+            // Keeps the focus in the list, where the arrow keys are.
+            onMouseDown={(event) => {
+              event.preventDefault()
+            }}
+          >
+            <IconButton
+              icon={Archive}
+              label="Archive this message"
+              title="Archive"
+              size="sm"
+              tabIndex={-1}
+              onClick={() => {
+                onSwipeArchive(message.id)
+              }}
+            />
+            <IconButton
+              icon={unread ? MailOpen : Mail}
+              label={unread ? 'Mark this message as read' : 'Mark this message as unread'}
+              title={unread ? 'Mark as read' : 'Mark as unread'}
+              size="sm"
+              tabIndex={-1}
+              onClick={() => {
+                onSwipeToggleRead(message.id)
+              }}
+            />
+            <IconButton
+              icon={Trash2}
+              label="Delete this message"
+              title="Move to Trash"
+              size="sm"
+              tabIndex={-1}
+              onClick={() => {
+                onDelete(message.id)
+              }}
+            />
+          </div>
+        )}
       </div>
     </div>
   )

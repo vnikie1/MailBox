@@ -55,3 +55,13 @@
 .button:active:not(:disabled) {
   background: var(--fill-pressed);
 }
+
+.button.prominent:not(:disabled) {
+  color: var(--accent-fg);
+  background: var(--accent);
+}
+
+.button.prominent:hover:not(:disabled) {
+  color: var(--accent-fg);
+  background: var(--accent-hover);
+}

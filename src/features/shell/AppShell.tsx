@@ -31,6 +31,8 @@ import { allNodes, buildSidebar, selectionForNode } from '@/features/sidebar/mod
 import { MailboxPicker, useUndo } from '@/features/organise'
 import { useShortcuts } from '@/app/useShortcuts'
 import { ShortcutSheet } from '@/features/help/ShortcutSheet'
+import { CommandPalette } from '@/features/palette'
+import { useCommands } from '@/features/palette/useCommands'
 import { ScopeBar, useSearch } from '@/features/search'
 import { SaveSearchSheet } from '@/features/search/SaveSearchSheet'
 import { junkMark, rulesRun } from '@/lib/organise'
@@ -135,6 +137,7 @@ export function AppShell() {
   const [redirecting, setRedirecting] = useState(false)
   const [savingSearch, setSavingSearch] = useState(false)
   const [showingShortcuts, setShowingShortcuts] = useState(false)
+  const [showingPalette, setShowingPalette] = useState(false)
 
   // The one selected message, when there is exactly one. Reply and forward act on a single
   // message; with several selected there is no message to reply to.
@@ -458,6 +461,10 @@ export function AppShell() {
       setShowingShortcuts(true)
     }, []),
 
+    commandPalette: useCallback(() => {
+      setShowingPalette(true)
+    }, []),
+
     settings: openSettings,
   }
 
@@ -500,6 +507,12 @@ export function AppShell() {
     () => allNodes(buildSidebar(accounts, mailboxes, smart, flagNames, vips, favourites)),
     [accounts, mailboxes, smart, flagNames, vips, favourites],
   )
+
+  const accountNames = useMemo(
+    () => new Map(accounts.map((account) => [account.id, account.displayName])),
+    [accounts],
+  )
+  const commands = useCommands(actions, selectedMessageIds.length > 0, sidebarNodes, accountNames)
 
   useEffect(() => {
     if (!mailboxesQuery.isSuccess || selectedNodeId === '') return
@@ -594,7 +607,7 @@ export function AppShell() {
 
   return (
     <div className={styles.window}>
-      <div className={cx(styles.body, classicLayout && styles.classic)}>
+      <div className={cx(styles.body, breakpoint === 'one' && styles.stacked)}>
         {breakpoint === 'one' && level !== 'mailboxes' && (
           <div className={styles.backBar}>
             <Button
@@ -612,14 +625,19 @@ export function AppShell() {
         {(showSidebar || (breakpoint === 'one' && level === 'mailboxes')) && (
           <>
             <div
-              className={styles.sidebarPane}
+              className={cx(styles.sidebarPane, breakpoint === 'one' && styles.sidebarPaneFull)}
               style={breakpoint === 'one' ? undefined : { width: `${String(sidebarWidth)}px` }}
             >
-              <Sidebar onOpenSettings={openSettings} contextMenu={mailboxMenu.menu} />
+              <Sidebar
+                onOpenSettings={openSettings}
+                onOpenPalette={actions.commandPalette}
+                contextMenu={mailboxMenu.menu}
+              />
             </div>
             {breakpoint === 'three' && (
               <PaneDivider
                 label="Sidebar width"
+                quiet
                 value={sidebarWidth}
                 min={SIDEBAR_MIN}
                 max={SIDEBAR_MAX}
@@ -629,91 +647,104 @@ export function AppShell() {
           </>
         )}
 
-        {showList && (
+        {(showList || showReader) && (
           <div
-            className={styles.listPane}
-            style={
-              breakpoint === 'one' || classicLayout
-                ? undefined
-                : { width: `${String(listWidth)}px` }
-            }
+            className={cx(
+              styles.sheet,
+              !showSidebar && styles.sheetAlone,
+              breakpoint === 'one' && styles.sheetFull,
+              classicLayout && breakpoint !== 'one' && styles.classic,
+            )}
           >
-            <MessageList
-              showSidebarToggle={!showSidebar}
-              contextMenu={(rows) => (
-                <MessageContextMenu
-                  rows={rows}
-                  flagNames={flagNames}
-                  blocked={blockedSenders}
-                  actions={actions}
+            {showList && (
+              <div
+                className={styles.listPane}
+                style={
+                  breakpoint === 'one' || classicLayout
+                    ? undefined
+                    : { width: `${String(listWidth)}px` }
+                }
+              >
+                <MessageList
+                  showSidebarToggle={!showSidebar}
+                  contextMenu={(rows) => (
+                    <MessageContextMenu
+                      rows={rows}
+                      flagNames={flagNames}
+                      blocked={blockedSenders}
+                      actions={actions}
+                    />
+                  )}
+                  searchRows={searching ? search.visible.map((hit) => hit.row) : undefined}
+                  searchRunning={search.running}
+                  searchFailed={search.failed}
+                  scopeBar={
+                    searching ? (
+                      <ScopeBar
+                        place={search.place}
+                        state={search.state}
+                        mailboxLabel={selectionLabel}
+                        resultCount={search.visible.length}
+                        onPlaceChange={search.setPlace}
+                        onStateChange={search.setState}
+                        onSaveSearch={() => {
+                          setSavingSearch(true)
+                        }}
+                      />
+                    ) : undefined
+                  }
                 />
-              )}
-              searchRows={searching ? search.visible.map((hit) => hit.row) : undefined}
-              searchRunning={search.running}
-              searchFailed={search.failed}
-              scopeBar={
-                searching ? (
-                  <ScopeBar
-                    place={search.place}
-                    state={search.state}
-                    mailboxLabel={selectionLabel}
-                    resultCount={search.visible.length}
-                    onPlaceChange={search.setPlace}
-                    onStateChange={search.setState}
-                    onSaveSearch={() => {
-                      setSavingSearch(true)
+              </div>
+            )}
+
+            {showList && showReader && breakpoint !== 'one' && !classicLayout && (
+              <PaneDivider
+                label="Message list width"
+                value={listWidth}
+                min={LIST_MIN}
+                max={LIST_MAX}
+                onChange={setListWidth}
+              />
+            )}
+
+            {showReader && (
+              <div className={styles.readerPane}>
+                {/* The catch-all. The message frame has its own boundary, so this is for anything
+                    else in the reader; without one, an error there unmounted the whole window. */}
+                <ErrorBoundary
+                  label="reader"
+                  resetKey={selectedMessageIds.join(',')}
+                  fallback={
+                    <EmptyState
+                      variant="hero"
+                      tone="error"
+                      icon={AlertTriangle}
+                      title="This message could not be shown"
+                      description="Choose another message to carry on."
+                    />
+                  }
+                >
+                  <Reader
+                    toolbar={{
+                      search: search.text,
+                      onSearchChange: search.setText,
+                      onSearchCommit: search.commit,
+                      actions,
+                      // Only meaningful for one message: with several selected there is no single
+                      // colour to tick, and the menu says so by ticking nothing.
+                      flagColor: selectedMessage?.flagColor,
                     }}
                   />
-                ) : undefined
-              }
-            />
-          </div>
-        )}
-
-        {showList && showReader && breakpoint !== 'one' && !classicLayout && (
-          <PaneDivider
-            label="Message list width"
-            value={listWidth}
-            min={LIST_MIN}
-            max={LIST_MAX}
-            onChange={setListWidth}
-          />
-        )}
-
-        {showReader && (
-          <div className={styles.readerPane}>
-            {/* The catch-all. The message frame has its own boundary, so this is for anything
-                else in the reader; without one, an error there unmounted the whole window. */}
-            <ErrorBoundary
-              label="reader"
-              resetKey={selectedMessageIds.join(',')}
-              fallback={
-                <EmptyState
-                  variant="hero"
-                  tone="error"
-                  icon={AlertTriangle}
-                  title="This message could not be shown"
-                  description="Choose another message to carry on."
-                />
-              }
-            >
-              <Reader
-                toolbar={{
-                  search: search.text,
-                  onSearchChange: search.setText,
-                  onSearchCommit: search.commit,
-                  actions,
-                  // Only meaningful for one message: with several selected there is no single
-                  // colour to tick, and the menu says so by ticking nothing.
-                  flagColor: selectedMessage?.flagColor,
-                }}
-              />
-            </ErrorBoundary>
+                </ErrorBoundary>
+              </div>
+            )}
           </div>
         )}
       </div>
 
       <ShortcutSheet open={showingShortcuts} onOpenChange={setShowingShortcuts} />
+
+      <CommandPalette open={showingPalette} onOpenChange={setShowingPalette} commands={commands} />
 
       <SaveSearchSheet
         open={savingSearch}

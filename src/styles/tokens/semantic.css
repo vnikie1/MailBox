@@ -23,45 +23,70 @@
   --accent-hover: color-mix(in srgb, var(--accent) 85%, black);
   --accent-fg: var(--accent-fg-system, #ffffff);
 
-  --label-1: rgb(0 0 0 / 85%);
+  --label-1: rgb(26 24 22 / 92%);
 
   /**
-   * 55%, not the 50% in docs/02 §3.
+   * 66%, not the 50% in docs/02 §3 (and 55% until the 2026-12-26 redesign).
    *
    * docs/02 contradicts itself here: §3 pins secondaryLabel at 50% black, and §8 requires
    * "--label-2 on --bg-content >= 4.5:1 for anything the user must read". Measured, 50%
    * composites to #808080 on white and gives 3.98:1 — it fails the doc's own floor. 55%
    * gives 4.76:1 and is indistinguishable side by side.
    *
+   * 66% since the redesign, because this colour now carries more: the preview lines and the
+   * section titles use it, and they sit on the canvas and on the selection tint as well as on
+   * white. tests/e2e/contrast.spec.ts holds it to 4.5:1 on all of them.
+   *
    * The floor wins over the value: a contrast requirement is a promise to a user, and a
    * token is a means to it. Dark mode already passes at 5.91:1 and is untouched.
    * Measured by tests/e2e/scaling.spec.ts, which prints both numbers on every run.
    */
-  --label-2: rgb(0 0 0 / 55%);
-  --label-3: rgb(0 0 0 / 26%);
-  --label-4: rgb(0 0 0 / 10%);
+  --label-2: rgb(26 24 22 / 66%);
 
-  --bg-window: #ffffff;
-  --bg-content: #ffffff;
-  --bg-sidebar: rgb(242 242 247 / 72%);
-  --bg-header: rgb(255 255 255 / 80%);
-  --bg-menu: rgb(250 250 252 / 92%);
-  --bg-raised: #f5f5f7;
+  /* Placeholders, disabled controls and idle glyphs. **Not for anything that must be read**:
+   * the message preview used to be drawn in this, at 26%, which measured 1.9:1. */
+  --label-3: rgb(26 24 22 / 48%);
+  --label-4: rgb(26 24 22 / 10%);
+
+  /* The canvas is the window's own ground: the sidebar lies directly on it, and the DWM
+   * material shows through, faintly: at 72% a blue wallpaper made the canvas blue, beside a sheet
+   * that is not. The content sheet is laid on top. docs/08 §1. */
+  --bg-canvas: rgb(243 242 239 / 82%);
+  --bg-window: var(--paper);
+  --bg-content: var(--paper);
+  --bg-header: rgb(255 255 255 / 86%);
+  --bg-menu: rgb(255 255 255 / 94%);
+  --bg-raised: #f6f5f2;
+  --bg-segment: var(--paper); /* the chosen segment, raised off its track */
 
   /* Opaque stand-ins used when Reduce Transparency is on or the backdrop is unavailable. */
-  --bg-sidebar-opaque: #f2f2f7;
-  --bg-header-opaque: #ffffff;
-  --bg-menu-opaque: #fafafc;
+  --bg-canvas-opaque: var(--stone-100);
+  --bg-header-opaque: var(--paper);
+  --bg-menu-opaque: var(--paper);
 
-  --fill-hover: rgb(0 0 0 / 4%);
-  --fill-pressed: rgb(0 0 0 / 8%);
-  --fill-selected-inactive: rgb(0 0 0 / 8%);
+  --fill-hover: rgb(26 24 22 / 4.5%);
+  --fill-pressed: rgb(26 24 22 / 9%);
+  --fill-selected-inactive: rgb(26 24 22 / 7.5%);
 
-  --separator: rgb(0 0 0 / 10%);
+  /* Where the focus is: the accent as a tint, with the ordinary ink on it. One treatment for
+   * every list in the app — messages, mailboxes, menus, settings. docs/08 §4. */
+  --fill-selected: color-mix(in srgb, var(--accent) var(--tint-selection), transparent);
+
+  --separator: rgb(26 24 22 / 8%);
   --stroke-inner: rgb(255 255 255 / 60%);
 
-  --shadow-popover: 0 8px 28px rgb(0 0 0 / 18%), 0 0 0 0.5px rgb(0 0 0 / 10%);
-  --shadow-window: 0 24px 64px rgb(0 0 0 / 28%), 0 0 0 0.5px rgb(0 0 0 / 14%);
+  /* The sheet's edge. A ring and no shadow: standing rule 4 keeps shadows for things that
+   * float, and the sheet is part of the window. */
+  --ring-sheet: 0 0 0 1px rgb(26 24 22 / 7%);
+
+  --shadow-popover:
+    0 1px 2px rgb(26 24 22 / 6%), 0 10px 32px rgb(26 24 22 / 14%), 0 0 0 1px rgb(26 24 22 / 7%);
+  --shadow-window:
+    0 2px 6px rgb(26 24 22 / 8%), 0 28px 72px rgb(26 24 22 / 24%), 0 0 0 1px rgb(26 24 22 / 8%);
+
+  /* HTML mail is written for white, so its frame stays white in both themes. In light mode it
+   * is the sheet itself and needs no margin; see the dark block. */
+  --message-paper-pad: 0px;
 
   --flag-red: var(--red-l);
   --flag-orange: var(--orange-l);
@@ -108,9 +133,9 @@
   --avatar-ink-6: color-mix(in srgb, var(--teal-l) 70%, black);
   --avatar-ink-7: color-mix(in srgb, var(--gray-l) 70%, black);
 
-  --scrim: rgb(0 0 0 / 20%);
-  --scrollbar-thumb: rgb(0 0 0 / 28%);
-  --scrollbar-thumb-hover: rgb(0 0 0 / 45%);
+  --scrim: rgb(26 24 22 / 24%);
+  --scrollbar-thumb: rgb(26 24 22 / 22%);
+  --scrollbar-thumb-hover: rgb(26 24 22 / 42%);
 
   color-scheme: light;
 }
@@ -120,31 +145,43 @@
   --accent-hover: color-mix(in srgb, var(--accent) 80%, white);
   --accent-fg: var(--accent-fg-system, #ffffff);
 
-  --label-1: rgb(255 255 255 / 85%);
-  --label-2: rgb(255 255 255 / 55%);
-  --label-3: rgb(255 255 255 / 25%);
-  --label-4: rgb(255 255 255 / 10%);
+  --label-1: rgb(255 253 250 / 90%);
+  --label-2: rgb(255 253 250 / 66%);
+  --label-3: rgb(255 253 250 / 42%);
+  --label-4: rgb(255 253 250 / 10%);
 
-  --bg-window: #1e1e1e;
-  --bg-content: #1e1e1e;
-  --bg-sidebar: rgb(42 42 44 / 72%);
-  --bg-header: rgb(30 30 30 / 80%);
-  --bg-menu: rgb(44 44 46 / 92%);
-  --bg-raised: #2a2a2c;
+  /* The canvas is *darker* than the sheet here: nearer is lighter. The first dark theme had it
+   * the other way round, sidebar #2a2a2c beside content #1e1e1e, which put the mail at the
+   * bottom of a well. */
+  --bg-canvas: rgb(22 22 21 / 82%);
+  --bg-window: var(--coal-900);
+  --bg-content: var(--coal-900);
+  --bg-header: rgb(30 30 29 / 86%);
+  --bg-menu: rgb(44 44 43 / 94%);
+  --bg-raised: var(--coal-850);
+  --bg-segment: rgb(255 253 250 / 14%);
 
-  --bg-sidebar-opaque: #2a2a2c;
-  --bg-header-opaque: #1e1e1e;
-  --bg-menu-opaque: #2c2c2e;
+  --bg-canvas-opaque: var(--coal-950);
+  --bg-header-opaque: var(--coal-900);
+  --bg-menu-opaque: var(--coal-800);
 
-  --fill-hover: rgb(255 255 255 / 5%);
-  --fill-pressed: rgb(255 255 255 / 9%);
-  --fill-selected-inactive: rgb(255 255 255 / 11%);
+  --fill-hover: rgb(255 253 250 / 5.5%);
+  --fill-pressed: rgb(255 253 250 / 10%);
+  --fill-selected-inactive: rgb(255 253 250 / 9%);
+  --fill-selected: color-mix(in srgb, var(--accent) var(--tint-selection-dark), transparent);
 
-  --separator: rgb(255 255 255 / 12%);
-  --stroke-inner: rgb(255 255 255 / 10%);
+  --separator: rgb(255 253 250 / 9%);
+  --stroke-inner: rgb(255 253 250 / 8%);
 
-  --shadow-popover: 0 8px 28px rgb(0 0 0 / 55%), 0 0 0 0.5px rgb(255 255 255 / 10%);
-  --shadow-window: 0 24px 64px rgb(0 0 0 / 65%), 0 0 0 0.5px rgb(255 255 255 / 12%);
+  --ring-sheet: 0 0 0 1px rgb(255 253 250 / 7%);
+
+  --shadow-popover:
+    0 1px 2px rgb(0 0 0 / 30%), 0 12px 36px rgb(0 0 0 / 50%), 0 0 0 1px rgb(255 253 250 / 9%);
+  --shadow-window:
+    0 2px 6px rgb(0 0 0 / 30%), 0 28px 72px rgb(0 0 0 / 60%), 0 0 0 1px rgb(255 253 250 / 10%);
+
+  /* White paper on a dark sheet: it needs a margin of its own, or the text runs into the edge. */
+  --message-paper-pad: 16px;
 
   --flag-red: var(--red-d);
   --flag-orange: var(--orange-d);
@@ -161,14 +198,14 @@
   --accent-inactive: var(--gray-d);
 
   /* Same hues, mixed toward the dark ground instead of toward white. */
-  --avatar-tint-0: color-mix(in srgb, var(--blue-d) 28%, #1e1e1e);
-  --avatar-tint-1: color-mix(in srgb, var(--indigo-d) 28%, #1e1e1e);
-  --avatar-tint-2: color-mix(in srgb, var(--purple-d) 28%, #1e1e1e);
-  --avatar-tint-3: color-mix(in srgb, var(--pink-d) 26%, #1e1e1e);
-  --avatar-tint-4: color-mix(in srgb, var(--orange-d) 26%, #1e1e1e);
-  --avatar-tint-5: color-mix(in srgb, var(--green-d) 26%, #1e1e1e);
-  --avatar-tint-6: color-mix(in srgb, var(--teal-d) 30%, #1e1e1e);
-  --avatar-tint-7: color-mix(in srgb, var(--gray-d) 30%, #1e1e1e);
+  --avatar-tint-0: color-mix(in srgb, var(--blue-d) 28%, var(--coal-900));
+  --avatar-tint-1: color-mix(in srgb, var(--indigo-d) 28%, var(--coal-900));
+  --avatar-tint-2: color-mix(in srgb, var(--purple-d) 28%, var(--coal-900));
+  --avatar-tint-3: color-mix(in srgb, var(--pink-d) 26%, var(--coal-900));
+  --avatar-tint-4: color-mix(in srgb, var(--orange-d) 26%, var(--coal-900));
+  --avatar-tint-5: color-mix(in srgb, var(--green-d) 26%, var(--coal-900));
+  --avatar-tint-6: color-mix(in srgb, var(--teal-d) 30%, var(--coal-900));
+  --avatar-tint-7: color-mix(in srgb, var(--gray-d) 30%, var(--coal-900));
   --avatar-ink-0: color-mix(in srgb, var(--blue-d) 75%, white);
   --avatar-ink-1: color-mix(in srgb, var(--indigo-d) 75%, white);
   --avatar-ink-2: color-mix(in srgb, var(--purple-d) 75%, white);
@@ -178,9 +215,9 @@
   --avatar-ink-6: color-mix(in srgb, var(--teal-d) 80%, white);
   --avatar-ink-7: color-mix(in srgb, var(--gray-d) 80%, white);
 
-  --scrim: rgb(0 0 0 / 45%);
-  --scrollbar-thumb: rgb(255 255 255 / 28%);
-  --scrollbar-thumb-hover: rgb(255 255 255 / 48%);
+  --scrim: rgb(0 0 0 / 50%);
+  --scrollbar-thumb: rgb(255 253 250 / 22%);
+  --scrollbar-thumb-hover: rgb(255 253 250 / 42%);
 
   color-scheme: dark;
 }
@@ -202,27 +239,26 @@
  * Swapping the three material backgrounds to opaque is the whole implementation.
  */
 [data-reduce-transparency] {
-  --bg-sidebar: var(--bg-sidebar-opaque);
+  --bg-canvas: var(--bg-canvas-opaque);
   --bg-header: var(--bg-header-opaque);
   --bg-menu: var(--bg-menu-opaque);
 
   /* Not merely cosmetic: a backdrop-filter of any radius forces a compositing layer and
    * a readback per frame. Setting it to none — rather than blur(0) — is what actually
    * buys back the GPU cost on the weak hardware docs/02 §5 has in mind. */
-  --filter-sidebar: none;
   --filter-header: none;
   --filter-menu: none;
 }
 
 /**
  * No DWM material on the window — an old build, composition off, or the user's
- * transparency setting. The sidebar then has nothing to sample, so it becomes an opaque
+ * transparency setting. The canvas then has nothing to sample, so it becomes an opaque
  * surface. backdrop-filter is NOT a substitute: inside a WebView it blurs page content
  * behind the element, never the desktop. It stays the right tool for the header and menu
  * materials from Phase 1 on, which do blur app content.
  */
 [data-backdrop='none'] {
-  --bg-sidebar: var(--bg-sidebar-opaque);
+  --bg-canvas: var(--bg-canvas-opaque);
 }
 
 /**
@@ -253,10 +289,15 @@
   --t-subhead-leading: 1.35;
   --t-subhead-tracking: -0.005em;
 
+  /* The message preview: subhead, opened up a little because it runs to several lines. */
+  --t-preview-leading: 1.42;
+
   --t-body-size: var(--font-size-base);
   --t-body-weight: 400;
   --t-body-leading: 1.35;
   --t-body-tracking: -0.01em;
+
+  --t-sender-weight: 500;
 
   --t-headline-size: var(--font-size-base);
   --t-headline-weight: 600;
@@ -269,12 +310,12 @@
   --t-title3-tracking: -0.015em;
 
   --t-title2-size: calc(var(--font-size-base) + 4px);
-  --t-title2-weight: 600;
+  --t-title2-weight: 650;
   --t-title2-leading: 1.28;
   --t-title2-tracking: -0.02em;
 
   --t-title1-size: calc(var(--font-size-base) + 9px);
-  --t-title1-weight: 700;
+  --t-title1-weight: 650;
   --t-title1-leading: 1.22;
   --t-title1-tracking: -0.022em;
 
@@ -292,9 +333,9 @@
   --focus-ring: 0 0 0 var(--focus-ring-width)
     color-mix(in srgb, var(--accent) var(--focus-ring-alpha), transparent);
 
-  /* The three materials of docs/02 §5, as a role each, so Reduce Transparency can switch
-   * them off from one place above. */
-  --filter-sidebar: blur(var(--blur-sidebar)) saturate(var(--saturate-material));
+  /* The header and menu materials of docs/02 §5, as a role each, so Reduce Transparency can
+   * switch them off from one place above. The sidebar has none since docs/08: it is the canvas,
+   * and what shows through the canvas is the window's own DWM material. */
   --filter-header: blur(var(--blur-header)) saturate(var(--saturate-material));
   --filter-menu: blur(var(--blur-menu)) saturate(var(--saturate-material));
 }

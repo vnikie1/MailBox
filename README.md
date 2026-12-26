@@ -96,6 +96,7 @@ ever reads and writes the local database; the Rust core owns every byte that tou
 | `docs/05` | Risks, and what the law says about copying an interface |
 | `docs/06` | The prompt library each phase was built from |
 | `docs/07` | Packaging, signing and Store submission |
+| `docs/08` | The visual refresh of December 2026, over `docs/02` |
 
 `CHANGELOG.md` records what was built and, more usefully, what broke and why.
 

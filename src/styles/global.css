@@ -55,6 +55,14 @@ body {
   overscroll-behavior: none;
 }
 
+/* Controls take the app's typeface. A <button> does not inherit one: the browser gives it its own,
+ * and the Settings navigation and the Cc/Bcc button had been drawn in Arial because their modules
+ * each forgot to say so. Zero specificity, so a component that sets its own still wins. */
+:where(button, input, select, textarea) {
+  font-family: inherit;
+  letter-spacing: inherit;
+}
+
 /* No focus ring for pointer users, always one for keyboard users.
  *
  * focus-ring-exempt: this is one half of a pair. :focus-visible immediately below puts the ring
@@ -104,15 +112,9 @@ body {
  * The blur radii are roles (--filter-*) so that Reduce Transparency can switch all three
  * off in one place. See semantic.css.
  */
-.materialSidebar {
-  background: var(--bg-sidebar);
-  backdrop-filter: var(--filter-sidebar);
-}
-
 .materialHeader {
   background: var(--bg-header);
   backdrop-filter: var(--filter-header);
-  border-bottom: var(--hairline) solid var(--separator);
 }
 
 .materialMenu {

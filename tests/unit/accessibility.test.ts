@@ -149,7 +149,10 @@ describe('transparency and motion', () => {
     // new surface has to remember. The materials are roles defined in one file.
     const semantic = readFileSync('src/styles/tokens/semantic.css', 'utf8')
 
-    expect(semantic).toContain('--filter-sidebar')
+    // The sidebar has no filter of its own since docs/08: it lies on the window's canvas, which
+    // has to go opaque instead.
+    expect(semantic).toContain('--bg-canvas: var(--bg-canvas-opaque)')
+    expect(semantic).toContain('--filter-header')
     expect(semantic).toContain('--filter-menu')
   })
 

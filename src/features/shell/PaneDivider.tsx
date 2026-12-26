@@ -1,5 +1,7 @@
 import { useCallback, useRef, type KeyboardEvent, type PointerEvent } from 'react'
 
+import { cx } from '@/lib/cx'
+
 import styles from './PaneDivider.module.css'
 
 const KEYBOARD_STEP = 16
@@ -12,6 +14,11 @@ export interface PaneDividerProps {
   min: number
   max: number
   onChange: (width: number) => void
+  /**
+   * Draws nothing at rest. For the divider beside the content sheet, whose own edge already
+   * says where one pane stops; a rule next to it would be two lines doing one job.
+   */
+  quiet?: boolean
 }
 
 /**
@@ -28,7 +35,7 @@ export interface PaneDividerProps {
  *    the definition of done's "fully keyboard operable" line, and Windows users who resize
  *    panes from the keyboard exist.
  */
-export function PaneDivider({ label, value, min, max, onChange }: PaneDividerProps) {
+export function PaneDivider({ label, value, min, max, onChange, quiet = false }: PaneDividerProps) {
   const origin = useRef({ x: 0, width: 0 })
 
   const onPointerDown = useCallback(
@@ -84,7 +91,7 @@ export function PaneDivider({ label, value, min, max, onChange }: PaneDividerPro
       aria-valuemin={min}
       aria-valuemax={max}
       tabIndex={0}
-      className={styles.divider}
+      className={cx(styles.divider, quiet && styles.quiet)}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}

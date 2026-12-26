@@ -1,0 +1,110 @@
+/* The command palette. docs/08 §7. */
+
+.palette {
+  gap: 0;
+  width: var(--palette-width);
+  max-width: calc(100vw - 2 * var(--sp-9));
+  padding: 0;
+  overflow: hidden;
+}
+
+.field {
+  display: flex;
+  gap: var(--sp-5);
+  align-items: center;
+  height: var(--palette-field-height);
+  padding: 0 var(--sp-7);
+  border-bottom: var(--hairline) solid var(--separator);
+}
+
+.fieldIcon {
+  flex: 0 0 auto;
+  width: var(--palette-icon);
+  height: var(--palette-icon);
+  color: var(--label-2);
+}
+
+.input {
+  flex: 1 1 auto;
+  min-width: 0;
+  color: var(--label-1);
+  font-size: var(--t-title3-size);
+  line-height: var(--t-title3-leading);
+  background: none;
+  border: 0;
+  user-select: text;
+}
+
+.input::placeholder {
+  color: var(--label-3);
+}
+
+/* focus-ring-exempt: the caret is the indicator. The field is the only thing here that can have
+ * the focus, for as long as the palette is open. */
+.input:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
+.list {
+  max-height: var(--palette-max-height);
+  padding: var(--sp-3);
+  overflow-y: auto;
+}
+
+.list:empty {
+  display: none;
+}
+
+.heading {
+  padding: var(--sp-3) var(--sp-5) var(--sp-2);
+  color: var(--label-2);
+  font-size: var(--t-footnote-size);
+  font-weight: var(--t-footnote-weight);
+  line-height: var(--t-footnote-leading);
+}
+
+.row {
+  display: flex;
+  gap: var(--sp-5);
+  align-items: center;
+  height: var(--palette-row-height);
+  padding: 0 var(--sp-5);
+  border-radius: var(--r-sm);
+}
+
+.icon {
+  flex: 0 0 auto;
+  width: var(--palette-icon);
+  height: var(--palette-icon);
+  color: var(--label-2);
+}
+
+.label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.detail {
+  flex: 0 0 auto;
+  color: var(--label-2);
+  font-size: var(--t-footnote-size);
+}
+
+.highlighted {
+  background: var(--fill-selected);
+}
+
+.highlighted .icon {
+  color: var(--accent);
+}
+
+.empty {
+  margin: 0;
+  padding: var(--sp-9) var(--sp-7);
+  color: var(--label-2);
+  text-align: center;
+}

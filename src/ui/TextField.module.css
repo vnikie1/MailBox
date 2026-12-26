@@ -107,6 +107,12 @@
   color: var(--label-1);
 }
 
+/* focus-ring-exempt: the field round it takes the ring, in the next rule. The global one drew a
+ * second inside the first. */
+.input:focus-visible {
+  box-shadow: none;
+}
+
 .control:has(.input:focus-visible) {
   box-shadow: var(--focus-ring);
 }

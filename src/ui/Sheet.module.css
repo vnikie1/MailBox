@@ -12,6 +12,11 @@
   transition: opacity var(--dur-base) var(--ease-out);
 }
 
+.top {
+  align-items: start;
+  padding-top: var(--palette-top);
+}
+
 .sheet {
   display: flex;
   flex-direction: column;
@@ -30,6 +35,12 @@
   transition:
     opacity var(--dur-base) var(--ease-out),
     transform var(--dur-base) var(--ease-out);
+}
+
+/* focus-ring-exempt: the sheet takes the focus only when it opens with nothing in it to take it —
+ * the shortcut list — and a ring round the whole dialog says what the scrim already has. */
+.sheet:focus-visible {
+  box-shadow: var(--shadow-window);
 }
 
 .title {

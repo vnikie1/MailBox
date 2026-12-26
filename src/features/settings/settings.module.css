@@ -24,10 +24,10 @@
 .title {
   margin: 0;
   color: var(--label-1);
-  font-size: var(--t-title2-size);
-  font-weight: var(--t-title2-weight);
-  line-height: var(--t-title2-leading);
-  letter-spacing: var(--t-title2-tracking);
+  font-size: var(--t-title1-size);
+  font-weight: var(--t-title1-weight);
+  line-height: var(--t-title1-leading);
+  letter-spacing: var(--t-title1-tracking);
 }
 
 .section {
@@ -39,9 +39,9 @@
 .heading {
   margin: 0;
   color: var(--label-1);
-  font-size: var(--t-headline-size);
-  font-weight: var(--t-headline-weight);
-  line-height: var(--t-headline-leading);
+  font-size: var(--t-title3-size);
+  font-weight: var(--t-title3-weight);
+  line-height: var(--t-title3-leading);
 }
 
 /* A section's own note, above its rows and across the full width. Distinct from `.hint`, which

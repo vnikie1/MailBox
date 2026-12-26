@@ -66,7 +66,10 @@ test.describe('the selection stack', () => {
     await page.getByRole('option').first().click()
 
     await expect(caption(page)).toHaveCount(0)
-    await expect(page.getByText(/^\d+ Messages?$/)).toBeVisible()
+    // The subject, as the title of the pane. The reader's own message count stood here until
+    // docs/08 §5, which says it only for a conversation of more than one.
+    await expect(page.getByRole('heading', { level: 2, name: /\w/ }).last()).toBeVisible()
+    await expect(page.getByRole('article')).toHaveCount(1)
   })
 
   test('two messages draw two sheets and the count', async ({ page }) => {

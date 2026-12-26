@@ -17,18 +17,46 @@
   flex: 0 0 auto;
   align-items: center;
   height: var(--toolbar-height);
+  container: reader-header / inline-size;
+  position: relative;
+  z-index: var(--z-raised);
 }
 
-/* "1 Message" — the thread's own count, which macOS 26 puts above the stack. */
-.countRow {
+/* What scrolls away under the header fades out, in place of a rule across the sheet. docs/08 §3. */
+.header::after {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  left: 0;
+  height: var(--scroll-edge);
+  background: linear-gradient(var(--bg-content), transparent);
+  content: '';
+  pointer-events: none;
+}
+
+.titleBlock {
   display: flex;
-  flex: 0 0 auto;
-  align-items: center;
-  height: var(--list-date-header-height);
-  padding: 0 var(--reader-pad-x);
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding: var(--reader-subject-pad-top) 0 var(--reader-subject-pad-bottom);
+}
+
+/* The whole subject, on as many lines as it takes: it is the one thing on screen that says what
+ * the mail is about, and the list has already shown the shortened one. */
+.title {
+  margin: 0;
+  color: var(--label-1);
+  font-size: var(--t-title1-size);
+  font-weight: var(--t-title1-weight);
+  line-height: var(--t-title1-leading);
+  letter-spacing: var(--t-title1-tracking);
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+  user-select: text;
 }
 
 .count {
+  margin: 0;
   color: var(--label-2);
   font-size: var(--t-subhead-size);
   line-height: var(--t-subhead-leading);
@@ -43,14 +71,13 @@
 .sheet {
   display: flex;
   flex-direction: column;
+  width: 100%;
+  max-width: var(--reader-max-width);
+  margin: 0 auto;
   padding: 0 var(--reader-pad-x) var(--sp-10);
 }
 
-/**
- * The subject, as macOS 26 draws it: the second line of the header block rather than a
- * title above it. docs/02 §6.4 specifies title2 at the top of the pane; the reference
- * disagrees and the reference wins. Recorded in docs/PHASE-2-VERIFICATION.md.
- */
+/* A message whose subject is not the conversation's. */
 .messageSubject {
   overflow: hidden;
   color: var(--label-1);
@@ -94,8 +121,12 @@
   display: flex;
   flex: 0 0 auto;
   flex-direction: column;
-  padding: var(--sp-6) 0;
-  border-bottom: var(--hairline) solid var(--separator);
+  padding: var(--sp-7) 0;
+}
+
+/* Between messages only. The last one ended in a rule too, with nothing below it to divide. */
+.message + .message {
+  border-top: var(--hairline) solid var(--separator);
 }
 
 .messageHeader {
@@ -175,7 +206,7 @@
 
 .collapsedPreview {
   overflow: hidden;
-  color: var(--label-3);
+  color: var(--label-2);
   font-size: var(--t-subhead-size);
   line-height: var(--t-subhead-leading);
   letter-spacing: var(--t-subhead-tracking);
@@ -239,12 +270,10 @@
 }
 
 /* docs/01 §5 — body 13pt at the mail line height, generous margins, and selectable, which
- * standing rule "text is always selectable" (docs/01 §9.10) requires for content. The rule
- * above it separates header from content, as the reference does. */
+ * standing rule "text is always selectable" (docs/01 §9.10) requires for content. Space alone
+ * separates it from the header above: the header is already a different size and weight. */
 .body {
-  margin-top: var(--sp-6);
-  padding-top: var(--sp-6);
-  border-top: var(--hairline) solid var(--separator);
+  margin-top: var(--sp-8);
   color: var(--label-1);
   font-size: var(--t-mailbody-size);
   line-height: var(--t-mailbody-leading);
@@ -262,6 +291,13 @@
   flex-wrap: wrap;
   gap: var(--sp-4);
   margin-top: var(--sp-6);
+}
+
+.answer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-4);
+  margin-top: var(--sp-9);
 }
 
 /* docs/02 §6.8 — height 44, radius 8, raised fill, padding 0 12, gap 8. */

@@ -77,6 +77,7 @@ export type ShortcutId =
   | 'previewAttachment'
   | 'jumpToMailbox'
   | 'moveFavourite'
+  | 'commandPalette'
   | 'showShortcuts'
   | 'settings'
 
@@ -167,6 +168,9 @@ export const SHORTCUTS: Shortcut[] = [
   { id: 'undo', keys: 'Ctrl+Z', label: 'Undo', group: 'Organise' },
   { id: 'redo', keys: 'Ctrl+Shift+Z', label: 'Redo', group: 'Organise' },
 
+  // docs/08 §7. Not in docs/01 §14: macOS Mail has no such thing, and its menu bar, which is what
+  // this stands in for, is one Windows does not give us.
+  { id: 'commandPalette', keys: 'Ctrl+K', label: 'Command palette', group: 'Navigate' },
   { id: 'search', keys: 'Ctrl+F', label: 'Search', group: 'Navigate' },
   { id: 'getMail', keys: 'F5', label: 'Get new mail', group: 'Navigate' },
   { id: 'jumpToMailbox', keys: 'Ctrl+1–9', label: 'Jump to mailbox', group: 'Navigate' },

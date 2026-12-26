@@ -1,13 +1,16 @@
 /**
- * docs/01 §3, docs/02 §6.2. Ordered by ascending specificity — see ui/Button.module.css.
+ * docs/01 §3, docs/02 §6.2, docs/08 §3. Ordered by ascending specificity — see
+ * ui/Button.module.css.
  *
- * Note what is NOT here: a :hover rule on .row. docs/01 §3 says the sidebar has selection
- * and nothing else, and that restraint is most of why it reads as calm. Adding one is the
- * single easiest way to make this look like a Windows app.
+ * No surface of its own: the sidebar lies on the window's canvas (AppShell.module.css).
+ *
+ * There *is* a :hover rule on .row now, and docs/01 §3 says there should not be. It was left
+ * out because the sidebar then drew every icon in the accent, and a moving fill on top of a
+ * column of blue was one thing too many. The icons are quiet since docs/08, and without a hover
+ * nothing told the user a row could be clicked at all.
  */
 
 .pane {
-  composes: materialSidebar from global;
   display: flex;
   flex-direction: column;
   width: 100%;
@@ -28,8 +31,9 @@
   padding: 0 var(--sp-5);
 }
 
-.header > *:only-child {
-  margin-left: auto;
+.headerLead {
+  display: flex;
+  gap: var(--toolbar-gap-within);
 }
 
 .sidebar {
@@ -48,14 +52,19 @@
   flex-direction: column;
 }
 
-/* docs/02 §6.2 — height 28, footnote, tertiary, left inset 10, not uppercased. */
+.section + .section {
+  margin-top: var(--sp-4);
+}
+
+/* docs/02 §6.2 — height 28, footnote, left inset 10, not uppercased. Secondary rather than the
+ * tertiary it asks for: these are the names of the accounts, and at 26% they could not be read. */
 .sectionTitle {
   display: flex;
   align-items: center;
   height: var(--sidebar-section-height);
   margin: 0;
   padding: 0 var(--sidebar-section-inset);
-  color: var(--label-3);
+  color: var(--label-2);
   font-size: var(--t-footnote-size);
   font-weight: var(--t-footnote-weight);
   line-height: var(--t-footnote-leading);
@@ -130,7 +139,7 @@
   width: 100%;
   height: 100%;
   padding: 0;
-  color: var(--label-3);
+  color: var(--label-2);
   background: none;
   border: 0;
   cursor: default;
@@ -148,11 +157,13 @@
   transform: rotate(90deg);
 }
 
+/* Quiet, as assets/reference/ draws them, and the accent only on the selected row. Every icon was
+ * the accent until docs/08, which left nothing for the accent to mean. */
 .icon {
   flex: 0 0 auto;
   width: var(--sidebar-row-icon);
   height: var(--sidebar-row-icon);
-  color: var(--accent);
+  color: var(--label-2);
 }
 
 .label {
@@ -170,16 +181,19 @@
   margin-left: var(--sp-3);
 }
 
+.row:not(.selected):hover {
+  background: var(--fill-hover);
+}
+
 /**
- * Selection, quiet state: the sidebar is not the focused pane. A soft fill, and the label
- * takes the accent rather than the fill doing so. This is the state the macOS 26 reference
- * captures.
+ * Selection, quiet state: the sidebar is not the focused pane. A soft neutral fill, with the
+ * accent on the icon alone — the label stays in ink, because an accent chosen for how it looks
+ * as a fill (yellow, mint) is not one that can be read as text.
  */
 .selected {
   background: var(--fill-selected-inactive);
 }
 
-.selected .label,
 .selected .icon {
   color: var(--accent);
 }
@@ -200,8 +214,7 @@
  *
  * Written `.row .icon[...]` so it does not depend on where it sits in this file: it has to
  * outrank `.selected .icon` above, which would otherwise put the accent back on a selected
- * row, and it has to lose to the focused rule below, where the row is filled with the accent
- * and a red flag on an orange fill would be worse than no colour at all.
+ * row, and lose to the drop target below, which is filled with the accent.
  */
 .row .icon[data-flag='red'],
 .row .icon[data-account='red'] {
@@ -239,17 +252,12 @@
 }
 
 /**
- * Selection, loud state: focus is in the sidebar. docs/02 §6.2 — the row fills with the
- * accent and everything on it turns --accent-fg.
+ * Selection with the focus in the sidebar: the same row, tinted with the accent. docs/08 §4 —
+ * the tint says where the keyboard is. It was a solid accent fill, which said so too, and also
+ * made the name of the open folder the loudest thing in the window.
  */
 .sidebar:focus-within .selected {
-  background: var(--accent);
-}
-
-.sidebar:focus-within .selected .label,
-.sidebar:focus-within .selected .icon,
-.sidebar:focus-within .selected .chevron {
-  color: var(--accent-fg);
+  background: var(--fill-selected);
 }
 
 /**

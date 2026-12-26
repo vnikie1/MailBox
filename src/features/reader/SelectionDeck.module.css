@@ -84,7 +84,9 @@
   min-width: 0;
   min-height: 0;
   padding: var(--deck-sheet-pad-y) var(--deck-sheet-pad-x);
-  background: var(--bg-raised);
+
+  /* Paper, so the message in the front sheet is written on the sheet and not on a card in it. */
+  background: var(--bg-menu-opaque);
   border: var(--hairline) solid var(--separator);
   border-radius: var(--deck-sheet-radius);
   transform-origin: 50% 50%;
@@ -201,7 +203,7 @@
 
 .hint {
   margin: 0;
-  color: var(--label-3);
+  color: var(--label-2);
   font-size: var(--t-subhead-size);
   line-height: var(--t-subhead-leading);
   letter-spacing: var(--t-subhead-tracking);

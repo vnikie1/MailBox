@@ -10,7 +10,9 @@
   gap: var(--sp-1) var(--sp-3);
   align-items: center;
   min-height: var(--scope-bar-height);
-  padding: var(--sp-1) var(--sp-5);
+
+  /* The tabs' text, rather than their edge, on the pane's left edge. */
+  padding: var(--sp-1) var(--sp-5) var(--sp-1) calc(var(--list-content-x) - var(--sp-4));
   border-bottom: var(--hairline) solid var(--separator);
 }
 
@@ -62,6 +64,7 @@
 }
 
 .count {
+  margin-left: var(--sp-4);
   color: var(--label-2);
   font-size: var(--t-footnote-size);
   white-space: nowrap;

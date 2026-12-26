@@ -83,7 +83,7 @@
 
 .elapsed {
   margin-left: auto;
-  color: var(--label-3);
+  color: var(--label-2);
   font-feature-settings: var(--font-feat-num);
   font-size: 0.85em;
 }

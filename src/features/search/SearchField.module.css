@@ -1,13 +1,14 @@
 /* The search field and its dropdown. docs/02 §6.6. */
 
-/* Free to shrink, but never below its resting width. Focused, the field asks for
+/* Free to shrink below its resting width when the reader is narrow: at 900px the toolbar's
+ * buttons and a 200px field came to more than the pane, and the field ran off its edge. Focused, the field asks for
  * --search-width-focused and gets as much of it as the toolbar has room for: it asked for all of
  * it regardless, and at the default window size ran 78px off the right edge of the window
  * (M43, 2026-11-14 audit). */
 .wrap {
   position: relative;
   flex: 0 1 auto;
-  min-width: var(--search-width);
+  min-width: var(--search-width-min);
 }
 
 /* Sized by the control inside it, which asks for its resting or focused width and is capped at
@@ -39,7 +40,7 @@
 .group {
   display: block;
   padding: var(--sp-2) var(--sp-3) var(--sp-1);
-  color: var(--label-3);
+  color: var(--label-2);
   font-size: var(--t-caption-size);
   letter-spacing: var(--t-caption-tracking);
 }
@@ -76,5 +77,5 @@
 /* Keyboard and pointer share one highlight, so the row Enter will take is always the row that
  * looks chosen. Two separate affordances is how people press Enter while looking elsewhere. */
 .highlighted {
-  background: var(--fill-selected-inactive);
+  background: var(--fill-selected);
 }

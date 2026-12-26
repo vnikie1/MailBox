@@ -1,5 +1,9 @@
 # Design System — tokens, primitives, component specs
 
+> **Superseded in part.** Since 2026-12-26 the look is `docs/08-visual-refresh.md`, which wins
+> wherever the two differ: colour, selection, row heights, radii, toolbar and reader. The token
+> model, density and everything it does not mention are still this document's.
+
 Everything visual derives from this file. **No component may hardcode a colour, size, radius,
 duration or easing value.** If a value is needed and not here, add it here first.
 

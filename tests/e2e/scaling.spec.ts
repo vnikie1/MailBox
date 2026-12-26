@@ -72,7 +72,7 @@ test('lays out identically at every Windows display scale', async ({ page }) => 
   expect(metrics.toolbar).toBe(52)
   expect(metrics.sidebar).toBe(232)
   expect(metrics.list).toBe(360)
-  expect(metrics.row).toBe(80)
+  expect(metrics.row).toBe(88)
   expect(metrics.treeitem).toBe(32)
 })
 

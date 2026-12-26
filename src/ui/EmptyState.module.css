@@ -50,7 +50,8 @@
 /**
  * The reader at rest. docs/02 §6.10.
  *
- * Larger, dimmer, and with more air than the default. The difference is deliberate: an empty
+ * A little larger and dimmer than the default, and with more air. Not the title size it had until
+ * docs/08: that is the size a subject is, and an idle pane was shouting that it had nothing to say. The difference is deliberate: an empty
  * mailbox is a fact that needs explaining, whereas "No Message Selected" is the app waiting,
  * and treating the second like the first turns an idle pane into a problem report.
  */
@@ -64,9 +65,9 @@
 }
 
 .wrap[data-variant='hero'] .title {
-  color: var(--label-3);
-  font-size: var(--t-title1-size);
-  font-weight: var(--t-title1-weight);
-  line-height: var(--t-title1-leading);
-  letter-spacing: var(--t-title1-tracking);
+  color: var(--label-2);
+  font-size: var(--t-title3-size);
+  font-weight: var(--t-title3-weight);
+  line-height: var(--t-title3-leading);
+  letter-spacing: var(--t-title3-tracking);
 }

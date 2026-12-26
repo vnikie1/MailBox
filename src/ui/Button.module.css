@@ -15,7 +15,7 @@
   height: var(--btn-height);
   font-family: inherit;
   font-size: var(--t-headline-size);
-  font-weight: var(--t-headline-weight);
+  font-weight: var(--btn-weight);
   line-height: var(--t-headline-leading);
   letter-spacing: var(--t-headline-tracking);
   white-space: nowrap;
@@ -56,8 +56,7 @@
 .bordered {
   padding: 0 var(--btn-pad-x-bordered);
   color: var(--label-1);
-  font-weight: var(--t-body-weight);
-  background: var(--bg-raised);
+  background: var(--bg-content);
   border: var(--hairline) solid var(--separator);
   border-radius: var(--btn-radius-bordered);
 }
@@ -91,7 +90,7 @@
 }
 
 .bordered:hover:not(:disabled) {
-  background: var(--fill-hover);
+  background: var(--bg-raised);
 }
 
 .plain:hover:not(:disabled) {

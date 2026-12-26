@@ -30,6 +30,21 @@ async function overflowing(element: Locator): Promise<string[]> {
   })
 }
 
+test('the search field stays inside a narrow reader', async ({ page }) => {
+  // Two panes, where the toolbar has least room: the buttons kept their width, the field kept
+  // its 200px, and at 900 the end of it was cut off by the edge of the pane.
+  for (const width of [1000, 900, 720]) {
+    await page.setViewportSize({ width, height: 800 })
+    await page.goto('/')
+    await expect(page.getByRole('listbox', { name: 'Messages' })).toBeVisible()
+
+    const header = page
+      .locator('header')
+      .filter({ has: page.locator('input[data-shortcut="search"]') })
+    expect(await overflowing(header), `at ${String(width)}px`).toEqual([])
+  }
+})
+
 test.describe('at the default window size', () => {
   test.use({ viewport: DEFAULT_WINDOW })
 

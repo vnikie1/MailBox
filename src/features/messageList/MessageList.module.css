@@ -17,16 +17,20 @@
   align-items: center;
   justify-content: space-between;
   height: var(--toolbar-height);
-  padding: 0 var(--sp-6) 0 var(--sp-7);
+
+  /* The title starts where the rows' own content does. */
+  padding: 0 var(--sp-6) 0 var(--list-content-x);
 }
 
+/* Hung in the gutter to the left of the title, so the title keeps its edge with or without it. */
 .sidebarToggle {
   flex: 0 0 auto;
-  margin-right: var(--sp-3);
+  margin-left: calc((var(--icon-btn-size) + var(--sp-2)) * -1);
 }
 
 .titles {
   display: flex;
+  flex: 1 1 auto;
   flex-direction: column;
   min-width: 0;
 }
@@ -35,10 +39,10 @@
   margin: 0;
   overflow: hidden;
   color: var(--label-1);
-  font-size: var(--t-headline-size);
-  font-weight: var(--t-headline-weight);
-  line-height: var(--t-headline-leading);
-  letter-spacing: var(--t-headline-tracking);
+  font-size: var(--t-title2-size);
+  font-weight: var(--t-title2-weight);
+  line-height: var(--t-title2-leading);
+  letter-spacing: var(--t-title2-tracking);
   white-space: nowrap;
   text-overflow: ellipsis;
 }
@@ -68,7 +72,7 @@
 }
 
 /**
- * The sticky section header. docs/01 §4 — 11pt semibold, tertiary, blurred backdrop, and
+ * The sticky section header. docs/01 §4 — 11pt semibold, blurred backdrop, and
  * explicitly no bottom hairline (docs/02 §6.3), so it reads as the list showing through
  * rather than as a bar sitting on top of it.
  *
@@ -85,13 +89,12 @@
   display: flex;
   align-items: center;
   height: var(--list-date-header-height);
-  padding: 0 var(--list-row-pad-left);
-  color: var(--label-3);
+  padding: 0 var(--list-content-x);
+  color: var(--label-2);
   font-size: var(--t-footnote-size);
   font-weight: var(--t-footnote-weight);
   line-height: var(--t-footnote-leading);
   letter-spacing: var(--t-footnote-tracking);
-  border-bottom: 0;
   pointer-events: none;
 }
 
@@ -104,11 +107,15 @@
   /* focus-ring-exempt: the selected row is the indicator.
    *
    * The scroll box is what takes focus, but a ring around the whole list would say only that
-   * focus is somewhere in a thousand rows. Instead .messageListFocused turns the selected row
-   * from grey to the accent — see MessageRow.module.css — which says which row will move when
-   * you press an arrow. That is the thing a keyboard user needs to know. */
+   * focus is somewhere in a thousand rows. Instead .messageListFocused tints the selected row
+   * with the accent and, for somebody on the keyboard, rings it — see MessageRow.module.css —
+   * which says which row will move when you press an arrow. That is the thing a keyboard user needs to know. */
   outline: none;
   overscroll-behavior: contain;
+}
+
+.scroll:focus-visible {
+  box-shadow: none;
 }
 
 .scroll::-webkit-scrollbar {
@@ -145,8 +152,10 @@
   display: flex;
   align-items: center;
   height: 100%;
-  padding: 0 var(--list-row-pad-left);
-  color: var(--label-3);
+
+  /* Inside the scroller, which has already taken the inset. */
+  padding: 0 calc(var(--list-content-x) - var(--list-row-inset));
+  color: var(--label-2);
   font-size: var(--t-footnote-size);
   font-weight: var(--t-footnote-weight);
   line-height: var(--t-footnote-leading);

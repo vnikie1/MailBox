@@ -35,7 +35,7 @@
 }
 
 .label {
-  color: var(--label-3);
+  color: var(--label-2);
   font-size: var(--t-footnote-size);
   line-height: var(--t-footnote-leading);
   text-align: right;

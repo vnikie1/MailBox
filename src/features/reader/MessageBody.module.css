@@ -1,12 +1,19 @@
 /* The rendered message body. docs/03 §6. */
 
 /**
- * No border and no background of its own: the frame paints its own white card, and a second
- * surface behind it would show as a rim around every message.
+ * The paper the message is on. The document inside paints itself white too; this is the same
+ * white, carried out to a margin in dark mode so the text does not run into the edge.
  */
 .frame {
   display: block;
-  width: 100%;
+
+  /* Its size is set from outside as the height of its document, so the paper's margin is added
+   * round that rather than taken out of it. */
+  box-sizing: content-box;
+  width: calc(100% - 2 * var(--message-paper-pad));
+  padding: var(--message-paper-pad);
+  background: var(--paper);
+  border-radius: var(--r-md);
   min-height: var(--reader-frame-min-height);
   border: none;
 
@@ -50,7 +57,7 @@
 .pending {
   margin: 0;
   padding: var(--sp-5) 0;
-  color: var(--label-3);
+  color: var(--label-2);
 }
 
 /* The banner's controls. A row of its own so the primary action and the durable one sit

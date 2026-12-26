@@ -10,7 +10,7 @@ export interface AvatarProps {
   name?: string
   email?: string
   src?: string
-  size?: 'sm' | 'md' | 'lg'
+  size?: 'sm' | 'md' | 'lg' | 'xl'
   className?: string | undefined
 }
 

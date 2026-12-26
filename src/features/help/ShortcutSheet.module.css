@@ -1,6 +1,9 @@
 /* The keyboard reference. docs/06 Phase 10. */
 
+/* A width, not only a ceiling: `auto-fit` below makes as many columns as fit the width there is,
+ * and a sheet sized by its content had room for exactly one. */
 .sheet {
+  width: calc(100vw - 2 * var(--sp-9));
   max-width: var(--shortcuts-sheet-width);
 }
 
@@ -23,9 +26,8 @@
 .heading {
   margin: 0;
   color: var(--label-2);
-  font-size: var(--t-caption-size);
-  letter-spacing: var(--t-caption-tracking);
-  text-transform: uppercase;
+  font-size: var(--t-footnote-size);
+  letter-spacing: var(--t-footnote-tracking);
 }
 
 .list {
