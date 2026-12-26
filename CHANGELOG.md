@@ -11473,3 +11473,39 @@ from Visual Studio 2026.
 
 - **Nothing was published.** The Store, the site and GitHub are as they were. `visual-refresh` was merged
   into `main` on this PC only.
+
+## 2026-12-26 — 1.0.4 built and packaged for the Store; not submitted
+
+Asked: _"yes, build 1.0.4 and prepare the Store package and also i have approved the c++ component"_.
+
+### Changed
+
+- **Version 1.0.4**, the visual refresh and what was fixed with it. `Halcyon_1.0.4.0_x64.msix`,
+  10,506,438 bytes, unsigned as the Store wants, the updater compiled out and checked in the binary.
+- `store/README.md`: the release notes are for 1.0.4 (425 characters), and submission 6 is a list of
+  what goes in, in order. The reviewers' steps do not change.
+
+### Verified
+
+- **1.0.3 passed certification**: the copy installed on this PC is `1.0.3.0`, signed by the Store.
+- **The package, not only the build**: unpacked, it has the identity, capabilities, minimum Windows and
+  60 files of 1.0.3, a manifest that differs in the version alone, and the executable that was built.
+- **The app run from the unpacked package.** As a new user, every step the reviewers are given, up to
+  the app password box; nothing was typed there and no account was added. As an upgrade, over a
+  disconnected copy of a store 1.0.3 had written: all 2,252 messages, the pane widths kept, Settings,
+  a compose window and the command palette opening, no errors, the database sound. Copies deleted.
+
+### Incidents
+
+- **The C++ component is still not installed.** Approved once, at 12:59, and stopped by the installer
+  itself: _AnotherInstallationRunning_, code 1618, another program being installed that minute.
+  Started again when Windows was free, the permission prompt went unanswered and timed out. The
+  package was built with the 2022 tools.
+- The first walk as a new user failed at the address, because the script typed it in the Name box. The
+  app was right not to go on.
+
+### Notes
+
+- **The App Certification Kit was not run.** It needs administrator rights, and the package installed,
+  which would take the place of the publisher's own copy from the Store.
+- Not submitted, not pushed.

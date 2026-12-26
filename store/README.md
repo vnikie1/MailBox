@@ -70,13 +70,28 @@ three months without a submission. Submit before **25 November 2026**, or re-res
 
 | | |
 | --- | --- |
-| File | `src-tauri/target/msix/Halcyon_1.0.3.0_x64.msix` (10,505,384 bytes, built 2026-11-26 with the picture guides in it; **submission 5, sent for certification on 2026-11-27**, see below). Before it: 1.0.2.0 (10,498,915 bytes, submission 4 on 2026-11-25, live in the Store by 2026-11-26), 1.0.1.0 and 1.0.0.0. All **unsigned**, which is what the Store wants: Microsoft signs it on ingestion |
+| File | `src-tauri/target/msix/Halcyon_1.0.4.0_x64.msix` (10,506,438 bytes, built 2026-12-26 with the visual refresh in it; **ready, not submitted**, see below). Before it: 1.0.3.0 (10,505,384 bytes, submission 5 on 2026-11-27; passed, and installed from the Store on the publisher's PC on 2026-12-22), 1.0.2.0 (10,498,915 bytes, submission 4 on 2026-11-25, live in the Store by 2026-11-26), 1.0.1.0 and 1.0.0.0. All **unsigned**, which is what the Store wants: Microsoft signs it on ingestion |
 | Built by | `powershell -ExecutionPolicy Bypass -File tools/make-msix.ps1` (updater compiled out, checked in the binary) |
-| Identity | `Unikie1.HalcyonMail` · `CN=AFB09E9D-38C1-4779-9510-AF7E1F2C78F4` · `Unikie1` · `1.0.3.0` · x64 |
+| Identity | `Unikie1.HalcyonMail` · `CN=AFB09E9D-38C1-4779-9510-AF7E1F2C78F4` · `Unikie1` · `1.0.4.0` · x64 |
 | Minimum OS | Windows 11 (10.0.22000.0) |
 
 Every later submission needs a higher version: bump `version` in `src-tauri/tauri.conf.json` and
 rebuild. `make-msix.ps1` reads it from there.
+
+**Submission 6, for 1.0.4.0: nothing is in Partner Center yet.** What goes into it:
+
+1. **The package**, dragged in by the publisher: `Halcyon_1.0.4.0_x64.msix`, 20,678 bytes over the
+   10 MiB the browser extension can upload. SHA-256
+   `856D84530F2088C2AB6D8C13FBEA051AEA2BAF115F1C63D0C23EE27B6892D655`. If the page says it _didn't
+   finish processing_, reload before removing anything.
+2. **The release notes** for 1.0.4 (§5).
+3. **All five screenshots**, replaced (§5): they show the new look and the ones in the listing do not.
+4. **The reviewers' steps stay as they are** (§6, the 1.0.3 text). Every step was walked in this
+   package on 2026-12-26 up to the app password box. Check that both Credentials rows are still there
+   and that the test account's app password has not been deleted.
+5. **`runFullTrust`**: check that its text carried over, once the package is in.
+
+After it passes, and not before, the site's two pictures (§5).
 
 **Submission 5, drafted and submitted on 2026-11-27 for 1.0.3.0.** What went into it:
 
@@ -219,11 +234,10 @@ Version 1.0.3 makes adding a Gmail account easier to get right.
 • If the Google sign-in does not finish, Halcyon takes you to the app password steps instead of leaving you where you started.
 ```
 
-For the next version, which has the visual refresh (`docs/08-visual-refresh.md`). **A draft**, to be
-given its number when it is built:
+For 1.0.4.0 (built 2026-12-26, **not submitted**), the visual refresh of `docs/08-visual-refresh.md`:
 
 ```text
-This version gives Halcyon a new look.
+Version 1.0.4 gives Halcyon a new look.
 
 • A calmer window: your messages on one clear sheet, quieter folders, and text that is easier to read in light and dark.
 • Press Ctrl+K to find any action or folder by typing.
