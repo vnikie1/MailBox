@@ -11820,4 +11820,8 @@ word. Both are in 1.0.4, which is in the Store, and were in 1.0.1 already.
   1,317 Rust tests.
 - Two new tests in `folders_gate`, and they fail on the old code. With the fix, all of `folders_gate`,
   `audit_gate` and `carry_gate` pass on the rig, 19 tests.
-- **Not seen yet in a real Gmail account**, and no test drops the connection in the middle of the search.
+- **Installed as Halcyon Dev, in the user’s own account:** the first sync gave Junk to `[Gmail]/Spam`, the label
+  "Junk E-mail" became an ordinary folder, and the other roles stayed. Gmail and Yahoo were read without
+  an error, and Sync stayed on.
+- **Not tried in a real account: a change by `Message-ID`.** Nor does a test drop the connection in the
+  middle of the search.
