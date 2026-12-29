@@ -1983,7 +1983,7 @@ fn says(error: &async_imap::error::Error, needles: &[&str]) -> bool {
 }
 
 /// `NO [ALREADYEXISTS]`, or Gmail's "Duplicate folder name".
-fn already_exists(error: &async_imap::error::Error) -> bool {
+pub(crate) fn already_exists(error: &async_imap::error::Error) -> bool {
     says(
         error,
         &["ALREADYEXISTS", "ALREADY EXISTS", "DUPLICATE FOLDER"],
@@ -2026,7 +2026,7 @@ async fn exists(session: &mut ImapSession, path: &str) -> Result<bool, SyncError
 /// Some servers refuse to rename or delete the mailbox a connection has open, and the drain may
 /// have just selected it for an earlier operation. `EXAMINE INBOX` is harmless — read-only, and
 /// every server has one. If even that fails the command that follows will say why.
-async fn leave_selected(session: &mut ImapSession) {
+pub(crate) async fn leave_selected(session: &mut ImapSession) {
     if let Err(error) = session.examine("INBOX").await {
         tracing::debug!(%error, "could not step off the selected mailbox");
     }
@@ -2080,7 +2080,7 @@ fn without_timing(words: &str) -> &str {
 }
 
 /// Whether the server turned an operation down, as opposed to not hearing it.
-fn is_refusal(error: &SyncError) -> bool {
+pub(crate) fn is_refusal(error: &SyncError) -> bool {
     matches!(
         error,
         SyncError::Imap(async_imap::error::Error::No(_) | async_imap::error::Error::Bad(_))
@@ -2120,7 +2120,7 @@ async fn other_copies(
 }
 
 /// Moves these UIDs out of the selected mailbox into `to`.
-async fn move_selected(
+pub(crate) async fn move_selected(
     session: &mut ImapSession,
     uids: &[u32],
     to: &str,
@@ -2140,6 +2140,39 @@ async fn move_selected(
             store_flags(session, &set, "+FLAGS.SILENT (\\Deleted)".into()).await?;
             expunge(session, &set).await?;
         }
+    }
+
+    Ok(())
+}
+
+/// Deletes these UIDs from the selected mailbox for good.
+///
+/// For a mailbox that is the app's own: without UIDPLUS everything there that is marked as deleted
+/// goes with them. See `expunge`.
+pub(crate) async fn delete_selected(
+    session: &mut ImapSession,
+    uids: &[u32],
+) -> Result<(), SyncError> {
+    for set in sequence_sets(uids) {
+        store_flags(session, &set, "+FLAGS.SILENT (\\Deleted)".into()).await?;
+        expunge(session, &set).await?;
+    }
+
+    Ok(())
+}
+
+/// Deletes one message from the selected mailbox for good, and never anything else: where the
+/// server cannot expunge a single message, it is left marked as deleted.
+pub(crate) async fn delete_only(session: &mut ImapSession, uid: u32) -> Result<(), SyncError> {
+    use futures::StreamExt;
+
+    let set = uid.to_string();
+    store_flags(session, &set, "+FLAGS.SILENT (\\Deleted)".into()).await?;
+
+    let stream = session.uid_expunge(&set).await?;
+    futures::pin_mut!(stream);
+    while let Some(item) = stream.next().await {
+        item?;
     }
 
     Ok(())

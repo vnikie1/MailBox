@@ -5,6 +5,7 @@
 //! have no behaviour behind them yet are deliberately absent rather than stubbed.
 
 pub mod accounts;
+pub mod carry;
 pub mod db;
 pub mod diagnostics;
 pub mod identity;
@@ -122,6 +123,21 @@ pub fn run() {
             ipc::update::update_check,
             ipc::update::update_install,
             ipc::eml::eml_read,
+            ipc::carry::carry_status,
+            ipc::carry::carry_now,
+            ipc::carry::carry_turn_on,
+            ipc::carry::carry_peek,
+            ipc::carry::carry_enter,
+            ipc::carry::carry_turn_off,
+            ipc::carry::carry_code,
+            ipc::carry::carry_new_code,
+            ipc::carry::carry_forget_computer,
+            ipc::carry::carry_not_here,
+            ipc::carry::carry_backup_save,
+            ipc::carry::carry_backup_pick,
+            ipc::carry::carry_backup_restore,
+            ipc::carry::layout_preferences_get,
+            ipc::carry::layout_preferences_set,
             ipc::diagnostics::crash_reports,
             ipc::diagnostics::crash_report_read,
             ipc::diagnostics::crash_reports_clear,
@@ -302,6 +318,17 @@ pub fn run() {
                     std::sync::Arc::new(app.handle().clone());
                 let db: db::Db = app.state::<db::Db>().inner().clone();
                 tauri::async_runtime::spawn(sync::upkeep::run(db, events));
+            }
+
+            // The settings shared with the user's other computers. It looks every minute whether
+            // Sync is on, and does nothing else while it is off.
+            {
+                let events: std::sync::Arc<dyn sync::events::Events> =
+                    std::sync::Arc::new(app.handle().clone());
+                let db: db::Db = app.state::<db::Db>().inner().clone();
+                let carrier = std::sync::Arc::new(carry::service::Carrier::new(db, events));
+                tauri::async_runtime::spawn(std::sync::Arc::clone(&carrier).run());
+                app.manage(carrier);
             }
 
             // One-off repairs of what earlier versions stored wrongly. Each records itself done,

@@ -20,6 +20,7 @@ use crate::accounts::credentials::{self, Kind};
 use crate::accounts::provider::{AuthKind, Provider, ServerSettings};
 use crate::accounts::store::AccountDetail;
 use crate::accounts::{self};
+use crate::carry::mailbox::is_settings_mailbox;
 use crate::db::Db;
 
 use super::events::{payload, Events};
@@ -390,7 +391,7 @@ fn sign_in_age(signed_in: Option<i64>, now: i64) -> String {
 /// Never the underlying error's `Display`: those carry hostnames and protocol text, and
 /// docs/03 §4 keeps that in the log where it is not attached to whatever the user was
 /// reading.
-fn describe(error: &SyncError) -> String {
+pub(crate) fn describe(error: &SyncError) -> String {
     match error {
         SyncError::Rejected { .. } => {
             "The saved sign-in for this account was refused. Signing in again will fix it."
@@ -730,11 +731,17 @@ async fn run_once(app: &dyn Events, db: &Db, account_id: i64) -> Result<(), Sync
         "discovered mailboxes"
     );
 
+    // The mailbox Halcyon keeps its settings in is not mail. Left out here, it has no row, so
+    // nothing downloads it, counts it, or runs a rule over it. That it is there is noted, because
+    // Settings offers to use what another computer has put in it.
     let selectable: Vec<mailboxes::Discovered> = discovered
         .iter()
-        .filter(|m| m.selectable)
+        .filter(|m| m.selectable && !is_settings_mailbox(m))
         .cloned()
         .collect();
+    let has_settings = discovered.iter().any(is_settings_mailbox);
+    db.write(move |tx| crate::carry::note_mailbox(tx, account_id, has_settings))
+        .await?;
 
     let persisted = {
         let to_persist = selectable.clone();

@@ -1,0 +1,7 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc 069d12b198d05783960b2abbcfb68753b04762179d83a9dcf74c7013fcb38e82 # shrinks to deeds = [NewCode(2), LeaveAndReturn(2, false)], clocks = [0, 0, 0]

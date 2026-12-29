@@ -4,6 +4,7 @@ import {
   Filter,
   Lock,
   PenLine,
+  RefreshCw,
   Settings2,
   Signature,
   type LucideIcon,
@@ -12,7 +13,7 @@ import {
 import type { SettingsPane } from '@/lib/ipc'
 
 /**
- * The seven panes, in order. docs/06 Phase 11 names them.
+ * The panes, in order. docs/06 Phase 11 names seven of them; Sync came later.
  *
  * A table rather than a switch statement, for the reason the shortcut registry is a table:
  * the nav list, the window's routing and the Rust command's guard all have to agree on the
@@ -28,6 +29,7 @@ export interface PaneDescriptor {
 export const PANES: PaneDescriptor[] = [
   { id: 'general', label: 'General', icon: Settings2 },
   { id: 'accounts', label: 'Accounts', icon: AtSign },
+  { id: 'sync', label: 'Sync', icon: RefreshCw },
   { id: 'composing', label: 'Composing', icon: PenLine },
   { id: 'signatures', label: 'Signatures', icon: Signature },
   { id: 'rules', label: 'Rules', icon: Filter },

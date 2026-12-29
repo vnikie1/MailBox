@@ -232,7 +232,7 @@ fn from_listing(name: &str, delimiter: Option<&str>, attributes: &[String]) -> D
 /// called `"Q4" plans` was stored and shown as `\"Q4\" plans`, and opening it failed: the path
 /// went back to the server escaped a second time, naming a folder that does not exist (L3). A
 /// delimiter of `\`, which servers send as `"\\"`, arrived as two characters for the same reason.
-fn unescape(quoted: &str) -> String {
+pub(crate) fn unescape(quoted: &str) -> String {
     let mut out = String::with_capacity(quoted.len());
     let mut characters = quoted.chars();
 

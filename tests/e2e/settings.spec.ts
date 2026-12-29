@@ -31,13 +31,14 @@ test.describe('the settings window', () => {
     await expect(page.locator('[role="tree"]')).toBeVisible()
   })
 
-  test('offers the seven panes docs/06 asks for', async ({ page }) => {
+  test('offers the seven panes docs/06 asks for, and Sync', async ({ page }) => {
     await page.goto('/?settings=1')
 
     const nav = page.getByRole('navigation', { name: 'Settings' })
     await expect(nav.getByRole('button')).toHaveText([
       'General',
       'Accounts',
+      'Sync',
       'Composing',
       'Signatures',
       'Rules',

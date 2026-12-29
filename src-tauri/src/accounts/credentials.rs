@@ -77,6 +77,8 @@ pub enum Kind {
     AccessToken,
     /// The OAuth client secret, when the user has brought their own client.
     ClientSecret,
+    /// What the settings shared with the user's other computers are locked with. See `carry`.
+    RecoveryCode,
 }
 
 impl Kind {
@@ -86,6 +88,7 @@ impl Kind {
             Kind::RefreshToken => "refresh-token",
             Kind::AccessToken => "access-token",
             Kind::ClientSecret => "client-secret",
+            Kind::RecoveryCode => "recovery-code",
         }
     }
 }

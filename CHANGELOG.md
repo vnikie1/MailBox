@@ -11634,3 +11634,98 @@ Asked: whether to push the last two commits and replace the guide's two pictures
 
 - The page and the four files served are the ones committed, byte for byte, about 45 seconds after the
   push. No broken images in either theme. The privacy and security pages still answer.
+
+---
+
+## 2026-12-29 — Settings sync
+
+On the branch `settings-sync`, not pushed. Not used with a real account when this was written.
+
+### Added
+
+- **Sync: the same settings on all of the user's computers**, Halcyon for Mac included. Account
+  names, colours and order, signatures, notifications, mailbox roles, Favourites, VIPs, blocked
+  senders, flag names, rules, smart mailboxes and seven preferences. There is no server of ours:
+  they are one encrypted file in a mailbox of the user's own, called "Halcyon Settings", locked
+  with a recovery code. `docs/settings-format.md` is the format both apps read and write; it came
+  from the Mac app's session and is authoritative for both. The code is `src-tauri/src/carry/`.
+- **A backup file** of the same settings, locked with a password. It needs no Sync.
+- **Settings → Sync**: turn it on and off, the recovery code, the computers, the accounts the other
+  computers have, and the backup. Where both sides have set something differently it lists what,
+  and asks which side counts, before anything is changed.
+- **Migration 0021, `carried`**: what this computer knows of each item against what is set here.
+  No setting reports its own changes. They are compared once a minute, so a way of changing one
+  that is added later is covered without anybody remembering to.
+- `tests/carry_gate.rs`: two computers sharing a mailbox on the Dovecot rig. Ignored by default.
+- `ring` and `unicode-normalization` as direct dependencies. Both were in the lock file already.
+
+### Changed
+
+- **Rules and smart mailboxes with the same `sort_order` go by name**, then by id. By id alone they
+  ran in the order they were made, which differs on every computer.
+- **The preview lines, photos and sort order of the message list are in the database** as well as in
+  `localStorage`, where the core could not read them. The database is believed, as for the theme.
+- **The settings mailbox is not treated as mail.** `sync::engine` leaves it out of what it stores, so
+  no rule, junk filter, notification or unread count can touch it, and it is not in the sidebar.
+- The account assistant can be opened with an address filled in.
+- Prettier leaves `.claude/` alone. Claude Code writes its settings there in a form of its own, and
+  `npm run verify` stopped at them.
+- `ring` is optimised in debug builds. A key takes 600,000 rounds on purpose, and the tests of the
+  exchange took eight and a half minutes without this and the smaller number of rounds they use.
+  A test holds what the app writes to 600,000.
+
+### Notes
+
+- Accounts are never added, removed or pointed at other servers by Sync, and passwords, tokens and
+  `oauth.*` settings are never in the file. Rule actions that name a mailbox travel by account and
+  path, because a mailbox has another number on every computer.
+- A rule with any part this version does not know is kept and passed on, and not put in place:
+  `serde` skips unknown fields silently, and a rule without its "not" would file the wrong mail. So
+  what was read is written again and compared before it is used.
+- Accent and transparency are not shared: the format has no name for them. Nor is a sort order it
+  has none for.
+- **Google Drive is not built.** It needs another permission from Google, and the app has only the one
+  for mail.
+- Decisions the format had left open were agreed with the Mac's session and are written into it: which
+  of two equal copies stays, who withdraws when two turn Sync on at once, and how values are
+  compared. A file written by each app opens in the other, and the Mac's is a test here.
+
+### Incidents
+
+- **Leaving a mailbox asked the wrong question.** Whether other computers still used the old place was
+  answered from everything this computer knew, including the computers of the place it had moved
+  to, so the old copy would have stayed for ever. It goes by what the old place says now. Found by
+  the test for two places becoming one, whose expectation was wrong as well.
+- A computer that was leaving wrote a goodbye even where another had made a new code, which the format
+  forbids. Found while looking into a failure of the random test.
+- **On Gmail the old copies could have piled up in All Mail.** The bin was taken from the role the sidebar
+  uses, and a label of the user's own called "Trash" gets that role before `[Gmail]/Bin`, because
+  it comes first by path. It is found by its `\Trash` attribute now. **The rest of the app still has
+  this**: with such a label, Delete on Gmail files into the label. Not changed here.
+- **The same function could have emptied the user's bin on Gmail.** It looked for the old copy with
+  `SEARCH HEADER Message-ID`, which finds whatever _contains_ the text, and expunged what it found. A
+  settings message without a `Message-ID` would have matched every message there. Found by reading
+  it again before the live test; it had not run on Gmail. Now nothing is searched for without a
+  name, and only a message with exactly that `Message-ID` is deleted. `carry_gate` runs this path
+  on the rig with other mail in the bin.
+- Restoring a backup left the senders of Auto-Delete deleted if they had been deleted since. The Mac's
+  session caught it: the user has just asked for what is in the file.
+- After Sync was turned off and the copy removed, the page could go on offering the settings that had
+  just been deleted, until the next sync of the mail. Noticed while driving the real app.
+- `cargo test` is run through the 2022 Build Tools' `vcvars64.bat`: Visual Studio 2026 on this PC
+  still has no C++ libraries.
+
+### Verified
+
+- `npm run verify` in parts: format, lint, styles, types, 507 page tests, 206 browser tests, and 1,244
+  Rust library tests with the integration tests. The example in the format opens to exactly the
+  text it gives, and a file written here opens with Node's own cryptography.
+- 1,500 random histories of three computers whose clocks disagree, each with failures at random steps,
+  new codes, leaving and coming back: all alike in the end, with one copy.
+- `carry_gate` against the Dovecot rig.
+- **The real app**, the Dev edition in a data folder of its own, against the rig, with a made-up second
+  computer: it found the settings by itself, refused a wrong code, asked about the one real
+  difference, joined, sent a change by itself after 13 seconds, took one in, and turned off leaving
+  nothing in the mailbox or the Credential Manager. The recovery code was in none of its files.
+- **Not verified: Gmail**, which deletes differently (`carry::mailbox::delete`), and anything together
+  with Halcyon for Mac.

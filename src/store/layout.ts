@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 
-import type { SortField } from '@/features/messageList/sort'
+import { SORT_LABELS, type SortField } from '@/features/messageList/sort'
 import { persist, createJSONStorage } from 'zustand/middleware'
 
 /**
@@ -8,8 +8,8 @@ import { persist, createJSONStorage } from 'zustand/middleware'
  *
  * Persisted, because Mail remembers all of it across launches and a client that forgets
  * your pane widths every morning is one of the small ways Windows mail apps feel careless.
- * Same storage story as the appearance settings: localStorage now, the `settings` table in
- * Phase 3.
+ * In `localStorage`, because most of it is about this screen. The preview lines, the photos and the
+ * sort order are not, and are kept in the database as well; see `layoutPreferences`.
  *
  * Widths are stored in CSS pixels rather than as fractions. A fraction would make the
  * sidebar grow when you maximise the window, which is not what a sidebar does — it stays
@@ -129,3 +129,41 @@ export const useLayoutStore = create<LayoutState>()(
     },
   ),
 )
+
+/**
+ * The part of the layout that is shared with the user's other computers: how the message list
+ * looks, and nothing about the size of anything on this screen. Kept in the database by
+ * `useLayoutHandover`, where the core can read it.
+ */
+export type LayoutPreferences = Pick<
+  LayoutState,
+  'previewLines' | 'showPhotos' | 'sortField' | 'sortAscending'
+>
+
+export function layoutPreferences(state: LayoutPreferences): LayoutPreferences {
+  return {
+    previewLines: state.previewLines,
+    showPhotos: state.showPhotos,
+    sortField: state.sortField,
+    sortAscending: state.sortAscending,
+  }
+}
+
+const isPreviewLines = (value: unknown): value is PreviewLines =>
+  typeof value === 'number' && [0, 1, 2, 3, 4, 5].includes(value)
+
+const isSortField = (value: unknown): value is SortField =>
+  typeof value === 'string' && Object.hasOwn(SORT_LABELS, value)
+
+/** Shows stored preferences. Whatever is missing or makes no sense stays as it is. */
+export function applyLayoutPreferences(stored: unknown): void {
+  if (typeof stored !== 'object' || stored === null) return
+  const { previewLines, showPhotos, sortField, sortAscending } = stored as Record<string, unknown>
+
+  useLayoutStore.setState({
+    ...(isPreviewLines(previewLines) && { previewLines }),
+    ...(typeof showPhotos === 'boolean' && { showPhotos }),
+    ...(isSortField(sortField) && { sortField }),
+    ...(typeof sortAscending === 'boolean' && { sortAscending }),
+  })
+}

@@ -93,7 +93,7 @@ pub fn is_flag_colour(value: &str) -> bool {
 pub fn smart_list(conn: &rusqlite::Connection) -> Result<Vec<SmartMailbox>, DbError> {
     let mut statement = conn.prepare(
         "SELECT id, name, icon, predicate_json, sort_order
-           FROM smart_mailbox ORDER BY sort_order ASC, id ASC",
+           FROM smart_mailbox ORDER BY sort_order ASC, name ASC, id ASC",
     )?;
 
     let rows = statement
@@ -159,7 +159,7 @@ pub fn smart_delete(tx: &Transaction<'_>, id: i64) -> Result<(), DbError> {
 pub fn rules_list(conn: &rusqlite::Connection) -> Result<Vec<Rule>, DbError> {
     let mut statement = conn.prepare(
         "SELECT id, name, enabled, predicate_json, actions_json, sort_order
-           FROM rule ORDER BY sort_order ASC, id ASC",
+           FROM rule ORDER BY sort_order ASC, name ASC, id ASC",
     )?;
 
     let rows = statement

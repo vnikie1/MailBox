@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type KeyboardEvent } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 
 import { useAppearanceSync } from '@/app/useAppearanceSync'
+import { useCarriedSettings } from '@/app/useCarriedSettings'
 import { useAccountEvents } from '@/features/accounts'
 import { AccountsSettings } from '@/features/accounts/AccountsSettings'
 import { NotificationSettings } from '@/features/accounts/NotificationSettings'
@@ -16,6 +17,7 @@ import { AdvancedSettings } from './AdvancedSettings'
 import { AppearanceSettings } from './AppearanceSettings'
 import { PrivacyStatement } from './PrivacyStatement'
 import { SignatureSettings } from './SignatureSettings'
+import { SyncSettings } from './SyncSettings'
 import { UpdateSettings } from './UpdateSettings'
 import { PANES, paneFrom } from './panes'
 import styles from './SettingsWindow.module.css'
@@ -47,6 +49,7 @@ import settings from './settings.module.css'
  */
 function Panes() {
   useAppearanceSync()
+  useCarriedSettings()
 
   // Settings is its own OS window with its own `QueryClient`, so it hears nothing the main
   // window subscribes to. `useAccountEvents` was mounted once "near the root" — the root of the
@@ -203,6 +206,7 @@ function Panes() {
             </>
           )}
           {pane === 'accounts' && <AccountsSettings focus={focus} />}
+          {pane === 'sync' && <SyncSettings />}
           {pane === 'composing' && <ComposingSettings />}
           {pane === 'signatures' && <SignatureSettings />}
           {pane === 'rules' && (

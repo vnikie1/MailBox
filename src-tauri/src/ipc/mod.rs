@@ -3,6 +3,7 @@
 pub mod accounts;
 pub mod attachments;
 pub mod body;
+pub mod carry;
 pub mod compose;
 pub mod diagnostics;
 pub mod eml;

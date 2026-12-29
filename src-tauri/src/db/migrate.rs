@@ -123,6 +123,11 @@ const MIGRATIONS: &[Migration] = &[
         name: "imported_inbox_is_a_folder",
         sql: include_str!("../../migrations/0020_imported_inbox_is_a_folder.sql"),
     },
+    Migration {
+        version: 21,
+        name: "carried_settings",
+        sql: include_str!("../../migrations/0021_carried_settings.sql"),
+    },
 ];
 
 /// Applies whatever has not been applied yet. Safe to call on every start.

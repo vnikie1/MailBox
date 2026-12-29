@@ -1,0 +1,112 @@
+/* Settings → Sync. */
+
+/* A plain answer in the control column, on the same line as its label. */
+.text {
+  margin: 0;
+  padding-top: var(--settings-label-offset);
+  color: var(--label-1);
+  font-size: var(--t-subhead-size);
+  line-height: var(--t-subhead-leading);
+  overflow-wrap: anywhere;
+}
+
+/* Why the last look did not work. Weight and not colour: standing rule 2 keeps red for flags. */
+.trouble {
+  max-width: var(--measure-prose);
+  margin: 0;
+  color: var(--label-1);
+  font-size: var(--t-subhead-size);
+  font-weight: var(--t-title3-weight);
+  line-height: var(--t-subhead-leading);
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  width: 100%;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.item {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-4);
+  align-items: center;
+  min-height: var(--field-height);
+}
+
+/* The part of the row that gives way: a computer's name or an address can be any length. */
+.name {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--label-1);
+  font-size: var(--t-subhead-size);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* To be read off the screen and typed in somewhere else, so every character has the same width
+   and the whole of it can be selected with one click. */
+.code {
+  padding: var(--sp-5);
+  margin: 0;
+  color: var(--label-1);
+  font-family: var(--font-mono);
+  font-size: var(--t-title2-size);
+  line-height: var(--t-title1-leading);
+  text-align: center;
+  background: var(--bg-window);
+  border-radius: var(--r-md);
+  user-select: all;
+}
+
+.fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+}
+
+/* However many there are, the question under them stays in sight. */
+.scroll {
+  max-height: var(--settings-report-max-height);
+  overflow: auto;
+}
+
+.scroll:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring);
+  outline-offset: calc(var(--hairline) * -1);
+}
+
+.table {
+  width: 100%;
+  color: var(--label-1);
+  font-size: var(--t-subhead-size);
+  line-height: var(--t-subhead-leading);
+  border-collapse: collapse;
+}
+
+.table th,
+.table td {
+  padding: var(--sp-2) var(--sp-4) var(--sp-2) 0;
+  font-weight: inherit;
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+.table thead th {
+  color: var(--label-2);
+  font-size: var(--t-footnote-size);
+}
+
+/* One column: the label is above its answer and has no line to share with it. The same width as in
+   settings.module.css. */
+@media (width < 680px) {
+  .text {
+    padding-top: 0;
+  }
+}

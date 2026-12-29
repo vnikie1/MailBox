@@ -6,7 +6,8 @@ import { OutboxBanner } from '@/features/outbox/OutboxBanner'
 import { AppShell } from '@/features/shell/AppShell'
 import { ToastProvider } from '@/ui'
 
-import { useAppearanceSync } from './useAppearanceSync'
+import { useAppearanceSync } from '@/app/useAppearanceSync'
+import { useCarriedSettings, useLayoutHandover } from '@/app/useCarriedSettings'
 import { useMailEvents } from './queries'
 import { SyncContext, useSync } from './useSync'
 import { useNativeContextMenu } from './useNativeContextMenu'
@@ -39,6 +40,8 @@ function createClient(): QueryClient {
 function Shell() {
   useAppearanceSync()
   useMailEvents()
+  useCarriedSettings()
+  useLayoutHandover()
   const sync = useSync()
   useSystemEvents()
   useNativeContextMenu()

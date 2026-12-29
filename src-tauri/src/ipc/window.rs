@@ -206,9 +206,10 @@ pub async fn settings_open(
 #[cfg(test)]
 mod tests {
     /// The pane names the UI knows. Kept here so the guard above and the window agree.
-    const PANES: [&str; 7] = [
+    const PANES: [&str; 8] = [
         "general",
         "accounts",
+        "sync",
         "composing",
         "signatures",
         "rules",

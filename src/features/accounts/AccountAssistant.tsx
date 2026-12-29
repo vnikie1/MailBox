@@ -79,9 +79,16 @@ export interface AccountAssistantProps {
   onOpenChange: (open: boolean) => void
   /** Shown when the app has no accounts at all — the first-run path has no cancel button. */
   firstRun?: boolean
+  /** The address to start with: an account another of the user's computers has. */
+  email?: string | undefined
 }
 
-export function AccountAssistant({ open, onOpenChange, firstRun = false }: AccountAssistantProps) {
+export function AccountAssistant({
+  open,
+  onOpenChange,
+  firstRun = false,
+  email,
+}: AccountAssistantProps) {
   const [state, dispatch] = useReducer(reduce, INITIAL)
   const providers = useProviders()
   const toast = useToast()
@@ -111,6 +118,10 @@ export function AccountAssistant({ open, onOpenChange, firstRun = false }: Accou
       lookedUp.current = ''
     }
   }, [open])
+
+  useEffect(() => {
+    if (open && email !== undefined) dispatch({ type: 'edit', field: 'email', value: email })
+  }, [open, email])
 
   /* --------------------------------------------------------------- autodiscovery */
 

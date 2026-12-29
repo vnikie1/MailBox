@@ -65,6 +65,13 @@ sha2 = "0.10"
 rand = "0.8"
 url = "2"
 
+# The settings file that is shared between computers: PBKDF2-HMAC-SHA256 and AES-256-GCM, as
+# docs/settings-format.md asks for. Both were in the tree already, ring through the updater, so
+# neither adds anything to download. The password of a backup is put into NFC first, because an
+# accented letter can be typed as one character or as two.
+ring = "0.17"
+unicode-normalization = "0.1"
+
 # native-tls throughout, which on Windows is SChannel — so certificate validation uses the
 # system trust store the user's admin actually manages. docs/05 §6 requires validation on
 # with no user-visible bypass for public hosts.
@@ -163,6 +170,11 @@ outlook-pst = "1.2"
 
 [profile.dev]
 incremental = true
+
+# A key for the settings file takes 600,000 rounds on purpose, and without this most of a second
+# in a debug build, where the tests make hundreds.
+[profile.dev.package.ring]
+opt-level = 3
 
 [profile.release]
 codegen-units = 1
