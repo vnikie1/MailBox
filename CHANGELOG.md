@@ -11774,3 +11774,50 @@ together with Halcyon for Mac, and turned off again on both afterwards.
   settings nine seconds after a sync of the mail was asked for, and stopped when they were removed.
 - **Not verified: a real sleep of the computer**, Yahoo and iCloud, and more than two computers outside
   the random test.
+
+## 2026-12-29 — Two older faults: the wrong Bin, and the wrong message
+
+Both were found while settings sync was built, were reported to the user, and are fixed at their
+word. Both are in 1.0.4, which is in the Store, and were in 1.0.1 already.
+
+### Fixed
+
+- **A label of the user's own could take the place of the real Bin, Junk, Sent or Drafts.** Of two
+  mailboxes with one role the first by path won, whether the server had declared the role or the name
+  had only suggested it. `Trash` and `Junk E-mail` come before `[Gmail]/…`, so on Gmail Delete filed
+  mail into the label, and it stayed there. What the server declares (`Discovered::declared`) wins
+  now, and names are for the roles nobody declared. A mailbox the user chose with Use This Mailbox As
+  still comes first.
+  - The user's own account had it: its Junk was an empty label called "Junk E-mail", and
+    `[Gmail]/Spam` was an ordinary folder. Its Bin was right. It puts itself right at the first sync.
+- **A change that goes by `Message-ID` could reach another message.** A message that has just been moved
+  has no known UID, so an Undo, a star or a permanent delete right after it looks for its id.
+  `SEARCH HEADER` finds every message whose header _contains_ the text, and the newest was taken
+  unseen. On the rig, with newer mail of similar ids, all three went to the wrong message, the permanent delete
+  too. What is found is now looked at, and only a message with exactly that id is touched
+  (`ops::called`). The same search finds the copies of a draft.
+- **A connection that dropped during that search counted as "nothing to do"**, and the change was
+  forgotten. Only a refusal by the server counts as that now; anything else waits for the next
+  connection.
+
+### Notes
+
+- The id is read from the one header, not from `ENVELOPE` as `carry::mailbox` does for its own messages.
+  An envelope the parser cannot read ends the connection (M2), and here any message can be found.
+- Of several messages with exactly the same id the newest is still taken: it is the one this app put
+  there.
+- **Not changed: a Gmail account whose Bin is hidden from IMAP.** Nothing is declared to be the Bin then,
+  so a label called "Trash" is still taken for it. Without that, Delete would do nothing at all there.
+- Mail that went into such a label before stays in it.
+- Still open, from the same report: `supersede_move` is slow for very many messages, and the log has the
+  account's address in it.
+- The copy of Halcyon Dev's data from before the live test, which had mail in it, was deleted at the
+  user's word.
+
+### Verified
+
+- `npm run verify` in parts: format, lint, styles, types, 507 page tests, 206 browser tests, clippy, and
+  1,317 Rust tests.
+- Two new tests in `folders_gate`, and they fail on the old code. With the fix, all of `folders_gate`,
+  `audit_gate` and `carry_gate` pass on the rig, 19 tests.
+- **Not seen yet in a real Gmail account**, and no test drops the connection in the middle of the search.

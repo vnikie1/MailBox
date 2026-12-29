@@ -30,6 +30,9 @@ pub struct Discovered {
     /// The hierarchy separator this server uses — "/" for Gmail, "." for many Dovecot setups.
     pub delimiter: Option<String>,
     pub role: Option<Role>,
+    /// The server itself said what this mailbox is for (RFC 6154), so `role` is not a guess
+    /// from its name. See `resolve_duplicate_roles`.
+    pub declared: bool,
     /// `\Noselect`: a container that holds children but no messages, like Gmail's `[Gmail]`.
     /// Listed so the tree has a parent to hang children from, never synced.
     pub selectable: bool,
@@ -151,6 +154,9 @@ fn role_from_name(path: &str, delimiter: Option<&str>) -> Option<Role> {
 }
 
 /// The role for one listed mailbox: attributes first, then the name.
+///
+/// First for this mailbox. That another one was declared to have the same role is not known here:
+/// `resolve_duplicate_roles` settles that.
 pub fn infer_role(path: &str, attributes: &[String], delimiter: Option<&str>) -> Option<Role> {
     // INBOX is defined by RFC 3501 and is case-insensitive; no server needs an attribute for
     // it, and some label it `\Noinferiors` and nothing else.
@@ -219,6 +225,7 @@ fn from_listing(name: &str, delimiter: Option<&str>, attributes: &[String]) -> D
 
     Discovered {
         role: infer_role(&path, attributes, delimiter.as_deref()),
+        declared: role_from_attributes(attributes).is_some(),
         display_name: display_name(&path, delimiter.as_deref()),
         remote_path: path,
         delimiter,
@@ -259,28 +266,34 @@ pub(crate) fn unescape(quoted: &str) -> String {
 ///
 /// Servers do produce duplicates — a `Sent` folder alongside `[Gmail]/Sent Mail`, or two
 /// folders both carrying `\Trash` after a migration. Two mailboxes claiming the same role
-/// means "move to Trash" has no single answer, so the first by path order wins and the rest
-/// become ordinary folders. They are still listed and still synced; they simply stop being
-/// special.
+/// means "move to Trash" has no single answer, so one wins and the rest become ordinary folders.
+/// They are still listed and still synced; they simply stop being special.
+///
+/// **The one the server declared wins over any that only has the name.** Then the first by path
+/// order. Path order alone gave the role to a label of the user's own: `Trash` sorts before
+/// `[Gmail]/Bin`, so on a Gmail account with such a label Delete filed mail into the label, where
+/// nothing ever empties it, and Junk, Sent and Drafts went wrong the same way (2026-12-29).
 fn resolve_duplicate_roles(mut listed: Vec<Discovered>) -> Vec<Discovered> {
     listed.sort_by(|a, b| a.remote_path.cmp(&b.remote_path));
 
     let mut claimed: Vec<Role> = Vec::new();
 
-    for mailbox in &mut listed {
-        let Some(role) = mailbox.role else {
-            continue;
-        };
+    for declared in [true, false] {
+        for mailbox in listed.iter_mut().filter(|m| m.declared == declared) {
+            let Some(role) = mailbox.role else {
+                continue;
+            };
 
-        if claimed.contains(&role) {
-            tracing::debug!(
-                path = %mailbox.remote_path,
-                role = role.as_str(),
-                "a second mailbox claimed this role; treating it as an ordinary folder"
-            );
-            mailbox.role = None;
-        } else {
-            claimed.push(role);
+            if claimed.contains(&role) {
+                tracing::debug!(
+                    path = %mailbox.remote_path,
+                    role = role.as_str(),
+                    "a second mailbox claimed this role; treating it as an ordinary folder"
+                );
+                mailbox.role = None;
+            } else {
+                claimed.push(role);
+            }
         }
     }
 
@@ -631,6 +644,7 @@ mod tests {
                 display_name: "Sent Mail".into(),
                 delimiter: Some("/".into()),
                 role: Some(Role::Sent),
+                declared: false,
                 selectable: true,
             },
             Discovered {
@@ -638,6 +652,7 @@ mod tests {
                 display_name: "Sent".into(),
                 delimiter: Some("/".into()),
                 role: Some(Role::Sent),
+                declared: false,
                 selectable: true,
             },
         ];
@@ -653,6 +668,75 @@ mod tests {
         assert_eq!(resolved.len(), 2);
     }
 
+    /// A listing as the server sends it, with the roles it ends up with.
+    fn roles_of(listing: &[(&str, &[&str])]) -> Vec<(String, Role)> {
+        let listed = listing
+            .iter()
+            .map(|(path, attributes)| from_listing(path, Some("/"), &attrs(attributes)))
+            .collect();
+
+        resolve_duplicate_roles(listed)
+            .into_iter()
+            .filter_map(|mailbox| mailbox.role.map(|role| (mailbox.remote_path, role)))
+            .collect()
+    }
+
+    #[test]
+    fn a_label_with_the_name_of_a_role_does_not_take_it_from_the_servers_own() {
+        // Every one of these labels sorts before `[Gmail]`, and took the role for it.
+        let gmail = roles_of(&[
+            ("INBOX", &["\\HasNoChildren"]),
+            ("Drafts", &["\\HasNoChildren"]),
+            ("Junk E-mail", &["\\HasNoChildren"]),
+            ("Sent Items", &["\\HasNoChildren"]),
+            ("Trash", &["\\HasNoChildren"]),
+            ("[Gmail]", &["\\Noselect"]),
+            ("[Gmail]/All Mail", &["\\All"]),
+            ("[Gmail]/Bin", &["\\Trash"]),
+            ("[Gmail]/Drafts", &["\\Drafts"]),
+            ("[Gmail]/Sent Mail", &["\\Sent"]),
+            ("[Gmail]/Spam", &["\\Junk"]),
+        ]);
+
+        assert_eq!(
+            gmail,
+            [
+                ("INBOX", Role::Inbox),
+                ("[Gmail]/All Mail", Role::All),
+                ("[Gmail]/Bin", Role::Trash),
+                ("[Gmail]/Drafts", Role::Drafts),
+                ("[Gmail]/Sent Mail", Role::Sent),
+                ("[Gmail]/Spam", Role::Junk),
+            ]
+            .map(|(path, role)| (path.to_string(), role))
+        );
+    }
+
+    #[test]
+    fn a_name_still_gives_a_role_that_no_mailbox_was_declared_to_have() {
+        // A server that declares some of its mailboxes and not the rest.
+        assert_eq!(
+            roles_of(&[
+                ("Archive", &[]),
+                ("Deleted Items", &["\\Trash"]),
+                ("Sent", &[]),
+                ("Trash", &[]),
+            ]),
+            [
+                ("Archive", Role::Archive),
+                ("Deleted Items", Role::Trash),
+                ("Sent", Role::Sent),
+            ]
+            .map(|(path, role)| (path.to_string(), role))
+        );
+
+        // Two declared for one role, as after a migration: the first by path, as before.
+        assert_eq!(
+            roles_of(&[("B", &["\\Trash"]), ("A", &["\\Trash"]), ("Bin", &[])]),
+            [("A".to_string(), Role::Trash)]
+        );
+    }
+
     #[test]
     fn duplicate_resolution_is_deterministic() {
         // Sorted by path first, so the same server produces the same answer on every sync.
@@ -665,6 +749,7 @@ mod tests {
                     display_name: (*path).to_string(),
                     delimiter: Some("/".into()),
                     role: Some(Role::Trash),
+                    declared: false,
                     selectable: true,
                 })
                 .collect::<Vec<_>>()
@@ -691,6 +776,7 @@ mod tests {
                 display_name: "Inbox".into(),
                 delimiter: Some("/".into()),
                 role: Some(Role::Inbox),
+                declared: false,
                 selectable: true,
             },
             Discovered {
@@ -698,6 +784,7 @@ mod tests {
                 display_name: "Trash".into(),
                 delimiter: Some("/".into()),
                 role: Some(Role::Trash),
+                declared: false,
                 selectable: true,
             },
             Discovered {
@@ -705,6 +792,7 @@ mod tests {
                 display_name: "Old Sent".into(),
                 delimiter: Some("/".into()),
                 role: Some(Role::Sent),
+                declared: false,
                 selectable: true,
             },
         ];

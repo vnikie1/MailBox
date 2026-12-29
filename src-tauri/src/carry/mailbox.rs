@@ -240,7 +240,7 @@ impl SettingsMailbox {
 
     /// Gmail's bin, by what the server says it is for and never by its name. It is called "Bin",
     /// "Trash" or a word in any language, and a label of the user's own may be called that too:
-    /// `mailboxes::discover` would take such a label for it.
+    /// `mailboxes::discover` takes such a label for it where Gmail lists no bin.
     async fn bin(&mut self) -> Result<Option<String>, SyncError> {
         let mut stream = self.session.list(Some(""), Some("*")).await?;
         let mut bin = None;
@@ -519,6 +519,7 @@ mod tests {
             display_name: mailboxes::display_name(path, Some(delimiter)),
             delimiter: Some(delimiter.into()),
             role: None,
+            declared: false,
             selectable: true,
         };
 

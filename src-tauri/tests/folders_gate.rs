@@ -1348,3 +1348,198 @@ async fn a_change_to_a_message_still_moving_follows_it() {
         "the star was sent to where the message used to be"
     );
 }
+
+/// A message with exactly these headers, and a line of text.
+async fn append_headed(imap: &mut ImapSession, path: &str, headers: &str) {
+    let message =
+        format!("From: gate@halcyon.test\r\n{headers}\r\n\r\nPut here by folders_gate.\r\n");
+    imap.append(path, None, None, message.as_bytes())
+        .await
+        .expect("APPEND");
+}
+
+/// The subjects of what a mailbox holds on the server, sorted, with a star on the flagged ones.
+async fn subjects(imap: &mut ImapSession, path: &str) -> Vec<String> {
+    use futures::StreamExt;
+
+    if imap.select(path).await.expect("SELECT").exists == 0 {
+        return Vec::new();
+    }
+
+    let mut stream = imap
+        .uid_fetch("1:*", "(UID FLAGS BODY.PEEK[HEADER.FIELDS (SUBJECT)])")
+        .await
+        .expect("FETCH");
+    let mut found = Vec::new();
+    while let Some(item) = stream.next().await {
+        let message = item.expect("FETCH response");
+        let header = String::from_utf8_lossy(message.header().unwrap_or_default()).to_string();
+        let starred = message
+            .flags()
+            .any(|flag| matches!(flag, async_imap::types::Flag::Flagged));
+        found.push(format!(
+            "{}{}",
+            header.trim().trim_start_matches("Subject: "),
+            if starred { " *" } else { "" }
+        ));
+    }
+    found.sort();
+    found
+}
+
+/// A change that goes by `Message-ID` reaches the message with that id, and no other.
+///
+/// `SEARCH HEADER` finds every message whose header *contains* the text, and the newest of them
+/// was taken: a mail that came later, with an id that has the other's in it, was moved, starred or
+/// expunged in its place.
+#[tokio::test]
+#[ignore = "needs the Dovecot rig in test/dovecot"]
+async fn a_change_by_message_id_touches_only_the_message_with_that_id() {
+    let rig = Rig::open().await;
+    let events = Recorder::default();
+    let (mut imap, caps) = rig.connect().await;
+
+    let here = rig.name("By Id");
+    let there = rig.name("By Id Moved");
+    imap.create(&here).await.expect("CREATE");
+    imap.create(&there).await.expect("CREATE");
+
+    // The ones meant first, so that each has a newer lookalike.
+    append_headed(
+        &mut imap,
+        &here,
+        "Subject: star\r\nMessage-ID: <1@gate.test>",
+    )
+    .await;
+    // Folded, as long ids are.
+    append_headed(
+        &mut imap,
+        &here,
+        "Subject: move\r\nMessage-ID:\r\n <2@gate.test>",
+    )
+    .await;
+    append_headed(
+        &mut imap,
+        &here,
+        "Subject: delete\r\nMessage-ID: <3@gate.test>",
+    )
+    .await;
+    for number in 1..=4 {
+        append_headed(
+            &mut imap,
+            &here,
+            &format!("Subject: longer {number}\r\nMessage-ID: <1{number}@gate.test>"),
+        )
+        .await;
+        append_headed(
+            &mut imap,
+            &here,
+            &format!("Subject: other host {number}\r\nMessage-ID: <{number}@gate.test.example>"),
+        )
+        .await;
+    }
+
+    let account_id = rig.account_id;
+    let (mailbox, to) = (here.clone(), there.clone());
+    rig.db
+        .write(move |tx| {
+            // The fourth of each is not there: only its lookalikes are.
+            for id in ["1@gate.test", "4@gate.test"] {
+                ops::enqueue(
+                    tx,
+                    account_id,
+                    &ops::Op::FlagByMessageId {
+                        mailbox: mailbox.clone(),
+                        message_id: id.into(),
+                        seen: None,
+                        flagged: Some(true),
+                    },
+                )?;
+            }
+            for id in ["2@gate.test", "4@gate.test"] {
+                ops::enqueue(
+                    tx,
+                    account_id,
+                    &ops::Op::MoveByMessageId {
+                        from: mailbox.clone(),
+                        to: to.clone(),
+                        message_id: id.into(),
+                    },
+                )?;
+            }
+            for id in ["3@gate.test", "4@gate.test"] {
+                ops::enqueue(
+                    tx,
+                    account_id,
+                    &ops::Op::DeleteByMessageId {
+                        mailbox: mailbox.clone(),
+                        message_id: id.into(),
+                    },
+                )?;
+            }
+            Ok(())
+        })
+        .await
+        .expect("queue");
+    let sent = rig.drain(&mut imap, caps, &events).await;
+
+    let left = subjects(&mut imap, &here).await;
+    let moved = subjects(&mut imap, &there).await;
+    let _ = imap.logout().await;
+    rig.tidy().await;
+
+    assert_eq!(
+        left,
+        [
+            "longer 1",
+            "longer 2",
+            "longer 3",
+            "longer 4",
+            "other host 1",
+            "other host 2",
+            "other host 3",
+            "other host 4",
+            "star *",
+        ],
+        "a message with another id was changed, or the right one was not"
+    );
+    assert_eq!(moved, ["move"]);
+    assert_eq!(sent, 6, "what is not there is nothing to do, and is done");
+}
+
+/// The server's own Bin and Junk keep their roles beside folders that only have the name.
+#[tokio::test]
+#[ignore = "needs the Dovecot rig in test/dovecot"]
+async fn a_folder_called_bin_does_not_take_the_role_from_the_servers_own() {
+    let rig = Rig::open().await;
+    let (mut imap, _) = rig.connect().await;
+
+    // Inside a folder of this run's, so that `tidy` finds them. All sort before the server's own.
+    let parent = rig.name("A");
+    for leaf in [
+        "Bin",
+        "Deleted Items",
+        "Drafts",
+        "Junk E-mail",
+        "Sent Items",
+    ] {
+        imap.create(&format!("{parent}/{leaf}"))
+            .await
+            .expect("CREATE");
+    }
+
+    let listed = rig.sync_tree(&mut imap).await;
+    let _ = imap.logout().await;
+    rig.tidy().await;
+
+    let holder = |role: Role| {
+        listed
+            .iter()
+            .find(|mailbox| mailbox.role == Some(role))
+            .map(|mailbox| mailbox.remote_path.as_str())
+    };
+    assert_eq!(holder(Role::Trash), Some("Trash"));
+    assert_eq!(holder(Role::Junk), Some("Junk"));
+    assert_eq!(holder(Role::Drafts), Some("Drafts"));
+    assert_eq!(holder(Role::Sent), Some("Sent"));
+}

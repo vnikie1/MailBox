@@ -1059,6 +1059,7 @@ fn listed(paths: &[&str]) -> Vec<Discovered> {
             display_name: mailboxes::display_name(path, Some("/")),
             delimiter: Some("/".into()),
             role: None,
+            declared: false,
             selectable: true,
         })
         .collect()

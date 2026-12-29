@@ -191,6 +191,28 @@ fn normalise_message_id(raw: Option<String>) -> Option<String> {
     Some(trimmed.to_string())
 }
 
+/// Whether a block of headers has exactly this `Message-ID`.
+///
+/// Both are read as `from_imap` reads the one that is stored, so folding, brackets and encoded
+/// words make no difference and anything else does. A message can have the header twice, and which
+/// of the two a server puts in its `ENVELOPE` is up to the server, so either counts.
+pub fn is_called(headers: &[u8], message_id: &str) -> bool {
+    let Some(wanted) = normalise_message_id(Some(decode_words(message_id))) else {
+        return false;
+    };
+    let Ok((headers, _)) = mailparse::parse_headers(headers) else {
+        return false;
+    };
+
+    headers
+        .iter()
+        .filter(|header| header.get_key_ref().eq_ignore_ascii_case("Message-ID"))
+        .any(|header| {
+            normalise_message_id(decode_bytes(Some(header.get_value_raw()))).as_deref()
+                == Some(wanted.as_str())
+        })
+}
+
 /// Splits a `References` header into individual ids.
 pub fn parse_references(raw: &str) -> Vec<String> {
     raw.split_whitespace()
@@ -320,6 +342,78 @@ fn collect_addresses(list: &mailparse::MailAddrList, into: &mut Vec<Address>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_message_is_called_by_its_whole_id_and_by_nothing_shorter() {
+        let headers = b"Message-ID: <1@example.test>\r\n\r\n";
+        // As messages are keyed, and as drafts are.
+        assert!(is_called(headers, "1@example.test"));
+        assert!(is_called(headers, "<1@example.test>"));
+
+        // A search for each of these finds it.
+        for other in ["example.test", "1@example.tes", "@", "", "<>", " "] {
+            assert!(!is_called(headers, other), "{other:?}");
+        }
+        for longer in [
+            &b"Message-ID: <11@example.test>\r\n\r\n"[..],
+            b"Message-ID: <1@example.test.example>\r\n\r\n",
+            b"Message-ID: <1@EXAMPLE.test>\r\n\r\n",
+            b"\r\n",
+            b"",
+        ] {
+            assert!(!is_called(longer, "1@example.test"));
+        }
+    }
+
+    #[test]
+    fn an_id_is_the_same_however_the_header_is_written() {
+        for headers in [
+            // Folded, which is how a long one arrives.
+            &b"Message-ID:\r\n <1@example.test>\r\n\r\n"[..],
+            b"message-id:   <1@example.test>  \r\n\r\n",
+            b"Message-Id: 1@example.test\r\n\r\n",
+            // Twice.
+            b"Message-ID: <other@example.test>\r\nMessage-ID: <1@example.test>\r\n\r\n",
+        ] {
+            assert!(
+                is_called(headers, "1@example.test"),
+                "{}",
+                String::from_utf8_lossy(headers)
+            );
+        }
+    }
+
+    #[test]
+    fn a_message_is_called_by_the_id_that_was_stored_for_it() {
+        // Odd ids as they come: whatever `from_imap` stores has to be found again, or a change to
+        // such a message would be dropped as "not there".
+        for raw in [
+            "<a b@example.test>",
+            "<a@example.test> (added by the server)",
+            "<\"quoted\\\\part\"@example.test>",
+            "no-brackets",
+            "<=?utf-8?q?enc=C3=B6ded?=@example.test>",
+            "<gr\u{fc}n@example.test>",
+        ] {
+            let stored = from_imap(&async_imap::imap_proto::Envelope {
+                date: None,
+                subject: None,
+                from: None,
+                sender: None,
+                reply_to: None,
+                to: None,
+                cc: None,
+                bcc: None,
+                in_reply_to: None,
+                message_id: Some(raw.as_bytes().into()),
+            })
+            .message_id
+            .expect("an id");
+            let headers = format!("Message-ID: {raw}\r\n\r\n");
+
+            assert!(is_called(headers.as_bytes(), &stored), "{raw} as {stored}");
+        }
+    }
 
     #[test]
     fn plain_ascii_passes_through_untouched() {
