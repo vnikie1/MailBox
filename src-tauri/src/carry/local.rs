@@ -19,6 +19,9 @@ const REFERENCE: &str = "halcyon:settings";
 
 const DEVICE: &str = "carry.device";
 
+/// When the app last compared the settings, while Sync is on. See `ledger::changed_at`.
+const LOOKED: &str = "carry.looked";
+
 /// The store, with a name for the computer it is on.
 #[derive(Clone)]
 pub struct Local {
@@ -59,6 +62,22 @@ impl Local {
             current: load(&self.reference)?,
             before: load(&self.before()),
         })
+    }
+
+    /// Notes what has been changed here since the last look, and when this look was. Asks nobody and
+    /// sends nothing, so it is done with or without a connection.
+    ///
+    /// `after_a_gap` is for the look at the very start of the app and for the one on waking up.
+    pub async fn notice(&self, after_a_gap: bool) -> Result<Looked, DbError> {
+        let (me, now) = (self.me.clone(), self.now());
+        self.db
+            .write(move |tx| {
+                let last = if after_a_gap { last_look(tx)? } else { None };
+                let looked = ledger::look_since(tx, &me, now, last, &Items::new())?;
+                set_setting(tx, LOOKED, &now.to_string())?;
+                Ok(looked)
+            })
+            .await
     }
 
     fn before(&self) -> String {
@@ -134,6 +153,18 @@ impl Home for Local {
     }
 }
 
+/// `None` while Sync is off, when nothing looks.
+fn last_look(conn: &Connection) -> Result<Option<i64>, DbError> {
+    Ok(setting(conn, LOOKED)?.and_then(|text| text.parse().ok()))
+}
+
+/// Forgets when the last look was: from here on nothing looks, and what is changed meanwhile is not
+/// to be dated back to it.
+pub fn stop_looking(conn: &Connection) -> Result<(), DbError> {
+    conn.execute("DELETE FROM setting WHERE key = ?1", [LOOKED])?;
+    Ok(())
+}
+
 /// A random id, made the first time it is asked for. It says nothing about the computer.
 fn device_id(conn: &Connection) -> Result<String, DbError> {
     if let Some(id) = setting(conn, DEVICE)? {
@@ -151,4 +182,74 @@ fn computer_name() -> String {
         .ok()
         .filter(|name| !name.trim().is_empty())
         .unwrap_or_else(|| "Windows PC".into())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    async fn name_red(db: &Db, name: &str) {
+        let name = name.to_string();
+        db.write(move |tx| {
+            tx.execute(
+                "INSERT INTO flag_name (color, name) VALUES ('red', ?1)
+                 ON CONFLICT(color) DO UPDATE SET name = excluded.name",
+                [name],
+            )?;
+            Ok(())
+        })
+        .await
+        .expect("write");
+    }
+
+    async fn looked_at(db: &Db, time: i64) {
+        db.write(move |tx| set_setting(tx, LOOKED, &time.to_string()))
+            .await
+            .expect("write");
+    }
+
+    #[tokio::test]
+    async fn a_change_from_before_a_gap_keeps_its_time_and_one_from_after_it_is_new() {
+        let dir = tempfile::tempdir().expect("dir");
+        let db = Db::open(&dir.path().join("test.db")).expect("open");
+        let home = Local::filed_under(&db, "halcyon:no-such-test")
+            .await
+            .expect("home");
+        let changed = |looked: Looked| looked.items["flag/red"].changed;
+        let two_hours = 2 * 60 * 60 * 1000;
+
+        // Running: dated when it is noticed.
+        home.notice(true).await.expect("notice");
+        name_red(&db, "First").await;
+        let before = home.now();
+        assert!(changed(home.notice(false).await.expect("notice")) >= before);
+
+        // Changed, and closed at once. Found by the first look at the start, two hours later. The
+        // stamp of the one before has to be older still, or it would have to come after that.
+        let closed = home.now() - two_hours;
+        db.write(|tx| {
+            tx.execute("DELETE FROM carried", [])?;
+            Ok(())
+        })
+        .await
+        .expect("write");
+        looked_at(&db, closed).await;
+        name_red(&db, "Second").await;
+        let at = changed(home.notice(true).await.expect("notice"));
+        assert!((closed..=closed + ledger::TICK).contains(&at));
+
+        // The computer woke up, and nothing said so. What the timer finds then may have been done
+        // ten seconds ago, and is not to be dated to last night.
+        looked_at(&db, closed).await;
+        name_red(&db, "Third").await;
+        let before = home.now();
+        assert!(changed(home.notice(false).await.expect("notice")) >= before);
+
+        // While Sync is off nothing looks, and there is no last look to go back to.
+        looked_at(&db, closed).await;
+        db.write(|tx| stop_looking(tx)).await.expect("write");
+        name_red(&db, "Fourth").await;
+        let before = home.now();
+        assert!(changed(home.notice(true).await.expect("notice")) >= before);
+    }
 }

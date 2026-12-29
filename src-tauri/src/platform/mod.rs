@@ -43,6 +43,7 @@ pub mod jumplist;
 pub mod links;
 pub mod notify;
 pub mod package;
+pub mod power;
 pub mod sound;
 pub mod startup;
 pub mod toast;

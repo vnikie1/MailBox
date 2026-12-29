@@ -154,6 +154,7 @@ Preferences: `theme` (`system`, `light`, `dark`), `density` (`compact`, `default
 For each key the item with the later `changed` is right. If that is the same, the greater `by`; if that is the same too, the greater value, written as JSON with its keys in order. So every computer comes to the same answer in whatever order it hears of things.
 
 - A change is stamped with the time now, or one millisecond after the item it replaces if that is later. Otherwise a computer whose clock is behind could not change anything.
+- The time of a change is when the app notices it. Notice at least once a minute, whether or not there is a connection. A change made shortly before the app closes or the computer sleeps must not get the time of the next start or waking: either notice once more at that moment, or keep the time of the last look and stamp what is found after a longer gap with the time just after that look. Whoever does the second has to look once at the start and once on waking, before the user can change anything; otherwise a change made just after waking is dated back and loses. Two changes made within a minute on two computers may come out in the other order.
 - A backup that is restored is right about everything in it, and says nothing about the rest. All of it is stamped with the time now, `sender` items too: the user has just asked for it.
 - The values are compared as JSON byte by byte in UTF-8, not by the rules of a language: keys in order, no spaces, `/` not escaped, other letters as they are, whole numbers without a point, a deleted value as `null`.
 
@@ -229,7 +230,11 @@ The mailbox is `Halcyon Settings`, at the top or inside `INBOX` where the server
 The message is marked as read. Its text says in plain words what it is, for somebody who comes across it in another mail app. The file is attached as `Halcyon.halcyonsettings`, in base64. Find it by that ending, whatever its name.
 
 - Do not look for the messages with `SEARCH`: Yahoo finds a new message only some time after it came. `UID FETCH 1:* (FLAGS)` sees it.
-- On Gmail, a message that is expunged from a mailbox stays in All Mail. Move it to the Trash, find it there by its `Message-ID`, and expunge it there. Find the Trash by its `\Trash` attribute and never by its name, which is `[Gmail]/Bin`, `[Gmail]/Trash` or a word in another language. If the search finds nothing, look through the newest messages there by their envelopes: a server may not find what has only just come.
+- On Gmail, a message that is expunged from a mailbox stays in All Mail. Move it to the bin, find it there by its `Message-ID`, and expunge it there. **Everything else in the bin is the user's own, so expunge only what has exactly this `Message-ID`:**
+  - `SEARCH HEADER Message-ID "x"` answers with every message whose header has `x` anywhere in it, and for an empty text with every message that has the header. So search for nothing without a name, read the envelopes of what was found, and keep only those whose `Message-ID`, without its angle brackets, is the same.
+  - If that leaves nothing, compare the envelopes of the newest 50 in the bin in the same way. A search may not know yet of what has just come.
+  - A copy without a `Message-ID`, or one that is still not found, stays in the bin. Gmail empties it in time.
+  - The bin is the mailbox with the attribute `\Trash`, whatever its name, and never one that is only called so: that is a label of the user's. If there is none, because Gmail has been told not to show it, expunge the copy where it is.
 
 ### In Google Drive
 

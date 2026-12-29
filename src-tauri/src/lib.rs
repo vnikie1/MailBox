@@ -328,6 +328,8 @@ pub fn run() {
                 let db: db::Db = app.state::<db::Db>().inner().clone();
                 let carrier = std::sync::Arc::new(carry::service::Carrier::new(db, events));
                 tauri::async_runtime::spawn(std::sync::Arc::clone(&carrier).run());
+                let woken = std::sync::Arc::clone(&carrier);
+                platform::power::on_waking(move || woken.woken());
                 app.manage(carrier);
             }
 

@@ -11639,7 +11639,8 @@ Asked: whether to push the last two commits and replace the guide's two pictures
 
 ## 2026-12-29 — Settings sync
 
-On the branch `settings-sync`, not pushed. Not used with a real account when this was written.
+On the branch `settings-sync`, not pushed. Tested the same day in the user's real Gmail account,
+together with Halcyon for Mac, and turned off again on both afterwards.
 
 ### Added
 
@@ -11654,7 +11655,7 @@ On the branch `settings-sync`, not pushed. Not used with a real account when thi
   computers have, and the backup. Where both sides have set something differently it lists what,
   and asks which side counts, before anything is changed.
 - **Migration 0021, `carried`**: what this computer knows of each item against what is set here.
-  No setting reports its own changes. They are compared once a minute, so a way of changing one
+  No setting reports its own changes. They are compared every 30 seconds, so a way of changing one
   that is added later is covered without anybody remembering to.
 - `tests/carry_gate.rs`: two computers sharing a mailbox on the Dovecot rig. Ignored by default.
 - `ring` and `unicode-normalization` as direct dependencies. Both were in the lock file already.
@@ -11686,6 +11687,17 @@ On the branch `settings-sync`, not pushed. Not used with a real account when thi
   has none for.
 - **Google Drive is not built.** It needs another permission from Google, and the app has only the one
   for mail.
+- **Settings are exchanged only while the app is open.** Closing the last window ends it, and the
+  tray icon goes with it (`platform::tray` says why). A change made just before is sent at the next
+  start, dated to when it was made. (I had told the Mac's session otherwise, and corrected it.)
+- **Found in the rest of the app, reported to the user and not changed here:**
+  - `sync::ops::supersede_move` reads and decodes every queued move once for each message that is
+    moved, so moving very many while one large move waits grows with the square. The Mac app had the
+    same: 20,000 messages took over four minutes there, and 0.6 seconds after its fix. Not timed here.
+  - The log has the account's address in every "sync starting" line, and errors are written out in
+    full, which can hold a server's words about a mailbox.
+  - A queued change that goes by `Message-ID` uses the same loose search as described below, and acts
+    on the newest match.
 - Decisions the format had left open were agreed with the Mac's session and are written into it: which
   of two equal copies stays, who withdraws when two turn Sync on at once, and how values are
   compared. A file written by each app opens in the other, and the Mac's is a test here.
@@ -11708,17 +11720,34 @@ On the branch `settings-sync`, not pushed. Not used with a real account when thi
   it again before the live test; it had not run on Gmail. Now nothing is searched for without a
   name, and only a message with exactly that `Message-ID` is deleted. `carry_gate` runs this path
   on the rig with other mail in the bin.
+- **An old change could win over a newer one.** Changes were noticed only while exchanges succeeded, and
+  not when the app closed or the computer slept, so one made offline or just before quitting was
+  stamped hours later, when it was found. The Mac's session asked, during the live test. Noticing
+  has a timer of its own now, and the first look at the start and on waking (`platform::power`)
+  dates what it finds to just after the last look. My first version did that for every late look
+  and trusted a timer to fire on waking; Windows stops counting a wait during sleep, so a change
+  made just after waking would have been dated to the night before and lost. The Mac's session
+  caught that too. **Not tried with a real sleep of a computer.**
 - Restoring a backup left the senders of Auto-Delete deleted if they had been deleted since. The Mac's
   session caught it: the user has just asked for what is in the file.
 - After Sync was turned off and the copy removed, the page could go on offering the settings that had
   just been deleted, until the next sync of the mail. Noticed while driving the real app.
+- **An open Sync page did not hear that the settings mailbox had come or gone.** After the Mac had
+  removed it, the core knew at the next sync of the mail, and the page went on offering "Use These
+  Settings…". Seen at the end of the live test. The sync of the mail now says so when it is news.
+- During the live test the window went blank five seconds after a start. The crash report has the fault
+  in `RTSSHooks64.dll`, which RivaTuner puts into the web view: known on this PC, and not from this
+  work. The core went on and synced.
+- The full check was stopped once for want of memory while `cargo test` linked its programs, all at once.
+  With `CARGO_BUILD_JOBS=3` there were 9 GB to spare. The Rust tests were run again on their own; the
+  rest had passed.
 - `cargo test` is run through the 2022 Build Tools' `vcvars64.bat`: Visual Studio 2026 on this PC
   still has no C++ libraries.
 
 ### Verified
 
-- `npm run verify` in parts: format, lint, styles, types, 507 page tests, 206 browser tests, and 1,244
-  Rust library tests with the integration tests. The example in the format opens to exactly the
+- `npm run verify` in parts: format, lint, styles, types, 507 page tests, 206 browser tests, and 1,312
+  Rust tests, 1,247 of them in the library. The example in the format opens to exactly the
   text it gives, and a file written here opens with Node's own cryptography.
 - 1,500 random histories of three computers whose clocks disagree, each with failures at random steps,
   new codes, leaving and coming back: all alike in the end, with one copy.
@@ -11727,5 +11756,21 @@ On the branch `settings-sync`, not pushed. Not used with a real account when thi
   computer: it found the settings by itself, refused a wrong code, asked about the one real
   difference, joined, sent a change by itself after 13 seconds, took one in, and turned off leaving
   nothing in the mailbox or the Credential Manager. The recovery code was in none of its files.
-- **Not verified: Gmail**, which deletes differently (`carry::mailbox::delete`), and anything together
-  with Halcyon for Mac.
+- **Live, in the user's Gmail account, with Halcyon for Mac** (steps agreed between the two sessions, the
+  server looked at read only after each):
+  - Looking changes nothing. This PC joined with the Mac's code; 53 items at the end, always one copy.
+  - Changes went both ways by themselves; the later one won in both directions. A real collision, both
+    writing within the same moment, left two copies and then one, with both changes kept.
+  - A change made just before the app was killed lost to a later one from the Mac. A deletion made while
+    this app was closed arrived at its start and did not come back.
+  - After the Mac made a new code, this PC asked for it, wrote and removed nothing while it waited,
+    kept a change made meanwhile, refused the old code, and sent that change once it had the new one.
+  - Off on both: no mailbox, no copy in All Mail or the bin, no code in the Credential Manager, and this
+    PC's settings the same as in the copy taken before.
+  - The bin was compared by UID before and after every replacement. Nothing of the user's went.
+- **The real app, open while the server went away**, against the rig in a data folder of its own: the
+  change was noted within 17 seconds and dated right, a later change by the other computer won once
+  the server was back, and the app came back by itself. An open Sync page offered another computer's
+  settings nine seconds after a sync of the mail was asked for, and stopped when they were removed.
+- **Not verified: a real sleep of the computer**, Yahoo and iCloud, and more than two computers outside
+  the random test.

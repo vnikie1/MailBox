@@ -51,6 +51,23 @@ pub struct Looked {
     pub touched: Touched,
 }
 
+/// How often what is set here is compared with what was set at the last look, in milliseconds.
+pub const TICK: i64 = 30_000;
+
+/// When something was changed that is noticed `now`, by the first look after the app was closed or
+/// the computer slept. `last_look` is the one before that.
+///
+/// While the app runs it looks every [`TICK`], and nobody can change a setting while it does not. So
+/// the change was made right after the last look, and not in the gap. Stamped with the time it was
+/// noticed, a change from before the weekend would win over everything newer done elsewhere since.
+///
+/// Only for a look that comes **before anybody can have touched the computer again**. One that comes
+/// later may have found what the user has done just now, and that is the newest of all: for such a
+/// look there is no `last_look`.
+pub fn changed_at(now: i64, last_look: Option<i64>) -> i64 {
+    last_look.map_or(now, |last| now.min(last.saturating_add(TICK)))
+}
+
 /// Notices, takes in, puts in place. `now` is in milliseconds.
 pub fn look(
     tx: &Transaction<'_>,
@@ -58,11 +75,22 @@ pub fn look(
     now: i64,
     heard: &Items,
 ) -> Result<Looked, DbError> {
+    look_since(tx, me, now, None, heard)
+}
+
+/// [`look`], first thing after a gap. See [`changed_at`].
+pub fn look_since(
+    tx: &Transaction<'_>,
+    me: &Computer,
+    now: i64,
+    last_look: Option<i64>,
+    heard: &Items,
+) -> Result<Looked, DbError> {
     let before = load(tx)?;
     let mut rows = before.clone();
 
     let here = Here::read(tx, &known(&rows), me)?;
-    let changed_here = notice(&mut rows, &here, me, now);
+    let changed_here = notice(&mut rows, &here, me, changed_at(now, last_look));
     let changed = take_in(&mut rows, heard);
 
     let looked = settle(tx, me, now, &before, rows, &changed)?;

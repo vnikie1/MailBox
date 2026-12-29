@@ -23,15 +23,19 @@ use crate::db::DbError;
 /// The accounts a sync has seen a settings mailbox in, whether or not this computer uses it.
 const SEEN: &str = "carry.seen.";
 
-/// Notes whether an account has a settings mailbox. Called by every full sync.
-pub fn note_mailbox(conn: &Connection, account_id: i64, there: bool) -> Result<(), DbError> {
+/// Notes whether an account has a settings mailbox, and answers whether that is news. Called by
+/// every full sync, which tells the Sync page of it with [`service::STATUS_EVENT`].
+pub fn note_mailbox(conn: &Connection, account_id: i64, there: bool) -> Result<bool, DbError> {
     let key = format!("{SEEN}{account_id}");
-    if there {
-        here::set_setting(conn, &key, "1")
+    let changed = if there {
+        conn.execute(
+            "INSERT INTO setting (key, value) VALUES (?1, '1') ON CONFLICT(key) DO NOTHING",
+            params![key],
+        )?
     } else {
-        conn.execute("DELETE FROM setting WHERE key = ?1", params![key])?;
-        Ok(())
-    }
+        conn.execute("DELETE FROM setting WHERE key = ?1", params![key])?
+    };
+    Ok(changed > 0)
 }
 
 /// The accounts that have one, in the order the user arranged them.

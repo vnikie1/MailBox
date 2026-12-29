@@ -22,7 +22,7 @@ use super::here::{set_setting, setting, Touched, DISPLAY};
 use super::items::{Items, Key};
 use super::join::{Difference, Side};
 use super::ledger;
-use super::local::Local;
+use super::local::{stop_looking, Local};
 use super::locked::{Password, RecoveryCode};
 use super::mailbox::SettingsMailbox;
 use super::{backup, mailboxes_seen, note_mailbox};
@@ -35,14 +35,14 @@ const LAST: &str = "carry.last";
 const NOT_HERE: &str = "carry.notHere";
 
 /// How often this computer compares its settings with what they were.
-const TICK: Duration = Duration::from_secs(60);
+const TICK: Duration = Duration::from_millis(ledger::TICK as u64);
 /// How often it looks for what the others have changed.
 const EVERY: Duration = Duration::from_secs(15 * 60);
 /// Not in the first moments, when the mail is being fetched.
 const FIRST: Duration = Duration::from_secs(30);
 
 /// Something changed on the Sync page.
-const STATUS_EVENT: &str = "settings:sync";
+pub const STATUS_EVENT: &str = "settings:sync";
 /// Settings from another computer were put in place.
 const CARRIED_EVENT: &str = "settings:carried";
 /// The theme and the rest of it: the event the windows tell each other with.
@@ -149,7 +149,12 @@ pub struct Carrier {
     events: Arc<dyn Events>,
     keys: Mutex<Keys>,
     trouble: parking_lot::Mutex<Option<SyncTrouble>>,
+    /// Look now, whatever has failed before.
     wake: Notify,
+    /// Something was changed here.
+    changed: Notify,
+    /// The computer slept, and does not any more.
+    woken: Notify,
 }
 
 impl Carrier {
@@ -160,32 +165,64 @@ impl Carrier {
             keys: Mutex::new(Keys::default()),
             trouble: parking_lot::Mutex::new(None),
             wake: Notify::new(),
+            changed: Notify::new(),
+            woken: Notify::new(),
         }
     }
 
-    /// Runs the schedule for as long as the app does.
+    /// Runs for as long as the app does.
     ///
-    /// Every minute the settings here are compared with what they were, which costs a few reads.
-    /// The mailbox is looked in when that finds something, and otherwise every 15 minutes.
+    /// Two things that must not wait for each other. A look in the mailbox can take minutes to
+    /// fail, and does so for hours while there is no connection; what is changed meanwhile has to
+    /// be noted with the time it was changed.
     pub async fn run(self: Arc<Self>) {
+        tokio::join!(self.notice(), self.exchange());
+    }
+
+    /// Compares the settings here with what they were, every [`TICK`], with or without a
+    /// connection. It costs a few reads.
+    ///
+    /// The first time is at once, and so is the first after the computer slept, before anybody can
+    /// change anything: what is found then is from before the gap, and is dated so.
+    async fn notice(&self) {
+        let mut after_a_gap = true;
+
+        loop {
+            if self.is_on().await && self.has_changed(after_a_gap).await {
+                self.changed.notify_one();
+            }
+
+            after_a_gap = tokio::select! {
+                biased;
+                () = self.woken.notified() => true,
+                () = tokio::time::sleep(TICK) => false,
+            };
+        }
+    }
+
+    /// The computer has just woken up.
+    pub fn woken(&self) {
+        self.woken.notify_one();
+    }
+
+    /// Looks in the mailbox every 15 minutes, and when something was changed here.
+    async fn exchange(&self) {
         let mut next = Instant::now() + FIRST;
         let mut failures = 0u32;
 
         loop {
-            let woken = tokio::select! {
-                () = tokio::time::sleep(TICK.min(FIRST)) => false,
+            let due = tokio::select! {
+                () = tokio::time::sleep_until(next) => true,
                 () = self.wake.notified() => true,
+                // After a failure it waits its turn: the change is in the ledger, and goes along
+                // with the next look.
+                () = self.changed.notified() => failures == 0,
             };
-
-            match self.db.read(kept_in).await {
-                Ok(Some(_)) => {}
-                _ => continue,
+            if !due {
+                continue;
             }
-
-            // A change of this computer's own does not wait for the 15 minutes. After a failure
-            // it does wait: what has been noticed is in the ledger, and goes with the next look.
-            let changed = failures == 0 && self.has_changed().await;
-            if !woken && !changed && Instant::now() < next {
+            if !self.is_on().await {
+                next = Instant::now() + TICK;
                 continue;
             }
 
@@ -202,14 +239,17 @@ impl Carrier {
         }
     }
 
+    async fn is_on(&self) -> bool {
+        matches!(self.db.read(kept_in).await, Ok(Some(_)))
+    }
+
     /// Whether anything was changed here since the last look. Notes it in the ledger.
-    async fn has_changed(&self) -> bool {
-        let _busy = self.keys.lock().await;
-        let Ok(mut home) = Local::open(&self.db).await else {
+    async fn has_changed(&self, after_a_gap: bool) -> bool {
+        let Ok(home) = Local::open(&self.db).await else {
             return false;
         };
 
-        match home.look(Items::new()).await {
+        match home.notice(after_a_gap).await {
             Ok(looked) => {
                 // Something that waited for its account or mailbox may have found it.
                 self.tell(looked.touched).await;
@@ -220,6 +260,18 @@ impl Carrier {
                 false
             }
         }
+    }
+
+    /// Nothing has looked while Sync was off, so what was changed then is not from the last look.
+    async fn begin_looking(&self) -> Result<(), DbError> {
+        self.db
+            .write(|tx| {
+                if kept_in(tx)?.is_none() {
+                    stop_looking(tx)?;
+                }
+                Ok(())
+            })
+            .await
     }
 
     /// Looks now. Does nothing when Sync is off.
@@ -275,6 +327,7 @@ impl Carrier {
     /// `replace` is for somebody who no longer has the code of what is there.
     pub async fn turn_on(&self, account: i64, replace: bool) -> Result<String, Trouble> {
         let mut keys = self.keys.lock().await;
+        self.begin_looking().await?;
         let mut home = Local::open(&self.db).await?;
 
         let mut place = SettingsMailbox::open(&self.db, account).await?;
@@ -303,6 +356,7 @@ impl Carrier {
     pub async fn enter(&self, account: i64, code: &str, side: Side) -> Result<(), Trouble> {
         let typed = RecoveryCode::typed(code).ok_or(Trouble::WrongCode)?;
         let mut keys = self.keys.lock().await;
+        self.begin_looking().await?;
         let mut home = Local::open(&self.db).await?;
 
         let was = self.db.read(kept_in).await?;
@@ -379,6 +433,7 @@ impl Carrier {
                     "DELETE FROM setting WHERE key IN (?1, ?2)",
                     params![KEPT_IN, LAST],
                 )?;
+                stop_looking(tx)?;
                 // What was just removed is not to be offered until the next sync of the mail has
                 // seen that it is gone.
                 if let Some(account) = kept.filter(|_| remove) {
@@ -608,6 +663,16 @@ mod tests {
             .map(|failures| wait_after(failures).as_secs() / 60)
             .collect();
         assert_eq!(minutes, [2, 4, 8, 15, 15, 15]);
+    }
+
+    #[test]
+    fn an_open_page_hears_of_a_settings_mailbox_only_when_it_comes_or_goes() {
+        let pc = Pc::new("b");
+        let seen: Vec<bool> = [false, true, true, false, false]
+            .into_iter()
+            .map(|there| crate::carry::note_mailbox(&pc.conn, 1, there).expect("note"))
+            .collect();
+        assert_eq!(seen, [false, true, false, true, false]);
     }
 
     #[test]

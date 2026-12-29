@@ -740,8 +740,12 @@ async fn run_once(app: &dyn Events, db: &Db, account_id: i64) -> Result<(), Sync
         .cloned()
         .collect();
     let has_settings = discovered.iter().any(is_settings_mailbox);
-    db.write(move |tx| crate::carry::note_mailbox(tx, account_id, has_settings))
+    let is_news = db
+        .write(move |tx| crate::carry::note_mailbox(tx, account_id, has_settings))
         .await?;
+    if is_news {
+        app.emit(crate::carry::service::STATUS_EVENT, payload(&account_id));
+    }
 
     let persisted = {
         let to_persist = selectable.clone();
