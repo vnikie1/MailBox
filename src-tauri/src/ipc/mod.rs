@@ -2,6 +2,7 @@
 
 pub mod accounts;
 pub mod attachments;
+pub mod autodelete;
 pub mod body;
 pub mod carry;
 pub mod compose;

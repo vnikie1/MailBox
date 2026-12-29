@@ -354,6 +354,21 @@ pub fn delete(tx: &Transaction<'_>, me: &Computer, now: i64, key: &Key) -> Resul
     Ok(())
 }
 
+/// Writes down an item that is not a setting, and that the look at the settings passes over. It goes
+/// to the others with the next exchange. What a newer version has added to it stays.
+pub fn say(
+    tx: &Transaction<'_>,
+    me: &Computer,
+    now: i64,
+    name: &str,
+    value: Value,
+) -> Result<(), DbError> {
+    let old = load(tx)?.remove(name).map(|row| row.item);
+    let value = over(old.as_ref().and_then(|item| item.value.as_ref()), &value);
+    let row = Row::heard(Item::stamped(Some(value), now, &me.id, old.as_ref()));
+    save(tx, name, &row)
+}
+
 /// What has not been deleted: its key, its value, and whether it is still to be put in place.
 pub fn live_items(conn: &Connection) -> Result<Vec<(String, Value, bool)>, DbError> {
     Ok(load(conn)?

@@ -66,6 +66,7 @@ pub async fn tick(db: &Db, count: u64) -> Result<Ticked, DbError> {
         // transaction. Reading them first and clearing them second would race the next tick and
         // either notify twice or not at all.
         let woken = vip::wake_due(tx, stamp)?;
+        crate::autodelete::store::reminded(tx, &woken, stamp.saturating_mul(1_000))?;
 
         // The unread badge is a cached count that excludes snoozed messages, so waking one
         // changes a number nothing else recomputes. Without this the message reappears in the

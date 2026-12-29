@@ -5,6 +5,7 @@
 //! have no behaviour behind them yet are deliberately absent rather than stubbed.
 
 pub mod accounts;
+pub mod autodelete;
 pub mod carry;
 pub mod db;
 pub mod diagnostics;
@@ -138,6 +139,21 @@ pub fn run() {
             ipc::carry::carry_backup_restore,
             ipc::carry::layout_preferences_get,
             ipc::carry::layout_preferences_set,
+            ipc::autodelete::autodelete_status,
+            ipc::autodelete::autodelete_set_enabled,
+            ipc::autodelete::autodelete_set_times,
+            ipc::autodelete::autodelete_add,
+            ipc::autodelete::autodelete_add_list,
+            ipc::autodelete::autodelete_list,
+            ipc::autodelete::autodelete_ignore_kept,
+            ipc::autodelete::autodelete_remove,
+            ipc::autodelete::autodelete_keep_add,
+            ipc::autodelete::autodelete_keep_remove,
+            ipc::autodelete::autodelete_preview,
+            ipc::autodelete::autodelete_run,
+            ipc::autodelete::autodelete_activity,
+            ipc::autodelete::autodelete_offer,
+            ipc::autodelete::autodelete_from_senders,
             ipc::diagnostics::crash_reports,
             ipc::diagnostics::crash_report_read,
             ipc::diagnostics::crash_reports_clear,
@@ -328,8 +344,30 @@ pub fn run() {
                 let db: db::Db = app.state::<db::Db>().inner().clone();
                 let carrier = std::sync::Arc::new(carry::service::Carrier::new(db, events));
                 tauri::async_runtime::spawn(std::sync::Arc::clone(&carrier).run());
-                let woken = std::sync::Arc::clone(&carrier);
-                platform::power::on_waking(move || woken.woken());
+
+                // Auto-Delete, which asks the other computers through the same settings whether one
+                // of them has done it already.
+                let db: db::Db = app.state::<db::Db>().inner().clone();
+                let events: std::sync::Arc<dyn sync::events::Events> =
+                    std::sync::Arc::new(app.handle().clone());
+                let engine = app.state::<sync::engine::SyncEngine>().inner().clone();
+                let auto = std::sync::Arc::new(autodelete::service::AutoDelete::new(
+                    db,
+                    events,
+                    engine,
+                    std::sync::Arc::clone(&carrier),
+                ));
+                tauri::async_runtime::spawn(std::sync::Arc::clone(&auto).run());
+
+                let woken = (
+                    std::sync::Arc::clone(&carrier),
+                    std::sync::Arc::clone(&auto),
+                );
+                platform::power::on_waking(move || {
+                    woken.0.woken();
+                    woken.1.look();
+                });
+                app.manage(auto);
                 app.manage(carrier);
             }
 

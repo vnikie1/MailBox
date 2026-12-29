@@ -16,6 +16,7 @@ use serde_json::{json, Map, Value};
 
 use crate::accounts::provider::Provider;
 use crate::accounts::store;
+use crate::autodelete;
 use crate::db::DbError;
 use crate::platform::notify;
 use crate::rules::engine::{is_flag_colour, Action};
@@ -92,10 +93,14 @@ impl Here {
         };
 
         match key {
-            Key::Account(address) | Key::Notify(address) => of_account(address, Missing::Unsaid),
+            Key::Account(address) | Key::Notify(address) | Key::AutoDelete(address) => {
+                of_account(address, Missing::Unsaid)
+            }
             Key::Signature(address)
             | Key::Role { address, .. }
-            | Key::Favourite { address, .. } => of_account(address, Missing::Deleted),
+            | Key::Favourite { address, .. }
+            | Key::Sender { address, .. }
+            | Key::Keep { address, .. } => of_account(address, Missing::Deleted),
             Key::Builtin(_) | Key::Pref(_) | Key::Device(_) => Missing::Unsaid,
             Key::Vip(_) | Key::Blocked(_) | Key::Flag(_) | Key::Smart(_) | Key::Rule(_) => {
                 Missing::Deleted
@@ -113,10 +118,10 @@ impl Here {
         here.read_rules(conn, known)?;
         here.read_prefs(conn, known)?;
 
-        // No Auto-Delete on Windows, so it cleans nothing.
+        let cleans = here.read_auto_delete(conn)?;
         here.values.insert(
             Key::Device(me.id.clone()),
-            json!({ "name": me.name, "platform": "windows", "cleans": [] }),
+            json!({ "name": me.name, "platform": "windows", "cleans": cleans }),
         );
 
         Ok(here)
@@ -271,6 +276,26 @@ impl Here {
         Ok(())
     }
 
+    /// The lists and times of Auto-Delete, and for which accounts it is on here.
+    fn read_auto_delete(&mut self, conn: &Connection) -> Result<Vec<String>, DbError> {
+        let shared = autodelete::store::to_share(conn)?;
+
+        for (address, schedule) in shared.schedules {
+            self.values.insert(Key::AutoDelete(address), schedule);
+        }
+        for (address, pattern, ignores_kept) in shared.senders {
+            self.values.insert(
+                Key::Sender { address, pattern },
+                json!({ "ignoresKept": ignores_kept }),
+            );
+        }
+        for (address, word) in shared.keep {
+            self.values.insert(Key::Keep { address, word }, json!(true));
+        }
+
+        Ok(shared.cleans)
+    }
+
     fn read_smart(&mut self, conn: &Connection, known: &Known) -> Result<(), DbError> {
         let mut statement =
             conn.prepare("SELECT id, name, icon, predicate_json, sort_order FROM smart_mailbox")?;
@@ -415,6 +440,7 @@ pub struct Touched {
     pub accounts: bool,
     pub mailboxes: bool,
     pub organise: bool,
+    pub auto_delete: bool,
 }
 
 impl Touched {
@@ -427,6 +453,7 @@ impl Touched {
             }
             Key::Pref(name) if name == "theme" || name == "density" => self.display = true,
             Key::Pref(_) => self.layout = true,
+            Key::AutoDelete(_) | Key::Sender { .. } | Key::Keep { .. } => self.auto_delete = true,
             Key::Device(_) => {}
         }
     }
@@ -457,6 +484,9 @@ pub fn put(
         Key::Smart(_) => put_smart(tx, value, number)?,
         Key::Rule(_) => put_rule(tx, value, number)?,
         Key::Pref(name) => put_pref(tx, name, value)?,
+        Key::AutoDelete(address) => put_auto_delete(tx, address, value, now)?,
+        Key::Sender { address, pattern } => put_sender(tx, address, pattern, value)?,
+        Key::Keep { address, word } => put_keep(tx, address, word, value)?,
         // Only to be read, in the list of computers.
         Key::Device(_) => Placed::NotUsed,
     };
@@ -681,6 +711,74 @@ fn put_person(
             }
         }
 
+        Some(_) => return Ok(Placed::NotUsed),
+    }
+
+    Ok(Placed::Done(None))
+}
+
+/// When it runs, and never whether: that is for each computer to be told.
+fn put_auto_delete(
+    tx: &Transaction<'_>,
+    address: &str,
+    value: Option<&Value>,
+    now: i64,
+) -> Result<Placed, DbError> {
+    let Some(value) = value else {
+        return Ok(Placed::NotUsed);
+    };
+    let Some(id) = account_id(tx, address)? else {
+        return Ok(Placed::Waits);
+    };
+    let Some(times) = autodelete::store::Times::read(value) else {
+        return Ok(Placed::NotUsed);
+    };
+
+    autodelete::store::set_times(tx, id, &times, now)?;
+    Ok(Placed::Done(None))
+}
+
+fn put_sender(
+    tx: &Transaction<'_>,
+    address: &str,
+    pattern: &str,
+    value: Option<&Value>,
+) -> Result<Placed, DbError> {
+    let Some(id) = account_id(tx, address)? else {
+        return Ok(Placed::Waits);
+    };
+
+    match value {
+        None => autodelete::store::remove_sender(tx, id, pattern)?,
+        // Looked at as if it had been typed here: one that takes in everybody is not used, wherever
+        // it comes from.
+        Some(value) if autodelete::pattern::is_usable(pattern) => {
+            let ignores_kept = value.get("ignoresKept").and_then(Value::as_bool);
+            autodelete::store::put_sender(tx, id, pattern, ignores_kept.unwrap_or(false))?;
+        }
+        Some(_) => return Ok(Placed::NotUsed),
+    }
+
+    Ok(Placed::Done(None))
+}
+
+fn put_keep(
+    tx: &Transaction<'_>,
+    address: &str,
+    word: &str,
+    value: Option<&Value>,
+) -> Result<Placed, DbError> {
+    let Some(id) = account_id(tx, address)? else {
+        return Ok(Placed::Waits);
+    };
+
+    match value {
+        None => autodelete::store::remove_keep(tx, id, word)?,
+        Some(Value::Bool(true))
+            if autodelete::pattern::typed_keep_word(word).as_deref() == Some(word) =>
+        {
+            autodelete::store::put_keep(tx, id, word)?;
+        }
         Some(_) => return Ok(Placed::NotUsed),
     }
 

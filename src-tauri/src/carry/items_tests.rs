@@ -178,6 +178,24 @@ fn keys_are_written_the_way_the_format_has_them() {
         (Key::Builtin("vips".into()), "favourite/builtin/vips"),
         (Key::Vip("a/b@example.org".into()), "vip/a/b@example.org"),
         (Key::Pref("theme".into()), "pref/theme"),
+        (
+            Key::AutoDelete("me@example.org".into()),
+            "autodelete/me@example.org",
+        ),
+        (
+            Key::Sender {
+                address: "a/b@example.org".into(),
+                pattern: "news/x@example.com".into(),
+            },
+            "sender/a%2Fb@example.org/news/x@example.com",
+        ),
+        (
+            Key::Keep {
+                address: "me@example.org".into(),
+                word: "50% off/on".into(),
+            },
+            "keep/me@example.org/50% off/on",
+        ),
     ] {
         assert_eq!(key.to_string(), written);
         assert_eq!(Key::read(written), Some(key));
@@ -190,7 +208,8 @@ fn keys_are_written_the_way_the_format_has_them() {
         "role/me@example.org",
         "role//sent",
         "favourite/x/",
-        "keep/a/b",
+        "sender/me@example.org",
+        "cleaned/me@example.org",
         "hologram/7",
     ] {
         assert_eq!(Key::read(unknown), None, "{unknown}");

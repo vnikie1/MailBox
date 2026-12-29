@@ -1322,7 +1322,15 @@ export async function emlRead(path: string): Promise<EmlMessage> {
 
 /** The Settings panes, as both windows name them. */
 export type SettingsPane =
-  'general' | 'accounts' | 'sync' | 'composing' | 'signatures' | 'rules' | 'privacy' | 'advanced'
+  | 'general'
+  | 'accounts'
+  | 'sync'
+  | 'composing'
+  | 'signatures'
+  | 'rules'
+  | 'autodelete'
+  | 'privacy'
+  | 'advanced'
 
 /**
  * Opens Settings, or brings it forward and moves it to `pane` if it is already open.

@@ -1,0 +1,11 @@
+{
+  "halcyon": "settings",
+  "version": 1,
+  "lock": "code",
+  "kdf": "pbkdf2-sha256",
+  "rounds": 600000,
+  "salt": "AAECAwQFBgcICQoLDA0ODw==",
+  "cipher": "aes-256-gcm",
+  "nonce": "PU9DuhpzkPjTfwAJ",
+  "data": "MW+BgYiVpCivWuClgTc+Ht8S5SGMCeGNZTSBif+uZnvagrWgyV6MrvBEqCIIeyMY/aD6zJMgj2n5cx6BGvZuHY6wyjTq8eM0MYcHZsQw/OWy8QLcnHx7bb6SR3N9KC3EMyQPYp0GXrV25Kmcr+HRobvS6gZ6xfnWv+PaOQAvKHu5SSfiSG5kWimwI9nJIGjF8iWzDQx2J56v3I411YSs3IkJqzDQjRRcUNTN81wGlf6k+8lAhCnlvYwu4112MdISQggU6zS2Tq4NAwve/IBy7p4xV5L6496YHV9L6MW1zj2XQQqGKnzXlEsdhNPUuJOGwIpq6jOLcbENJ7cQBinI1hD5NoiALY4EXrwFbKf0RSxYYkYQJ+X0wNLsi0L+VO6/Oa5fXcu3PYdJol9mzLBnU9psrq24Bt5DZXedxThZ2fulsK7Y0SVVDlA1zRq7lbWNpyRCf8ENz0+q+QJbTZO8nNIYOB4U1nkAcFiBWsqvw+nn8JJf/PU+Ua3dd0zIR6doHgb1VlIAOA2nI1Gl7egxHbWDxUOxczr+IEdGjBV/xXduQXFLgb/O1cnXHQ49IaZK0A1IZrPefX71t+rTzZVlAe0bXTM/z1lUMvnOt64cAOpRYARgT6X6qVzY0Pf7lugC3jOSPTrFntTCsYL/3KpIoVBWylgQJ5GfrrCcC8V9mfWCkPNueozsiGXLEyqqlyX4G33itfjxJCkhxSiXCXTpDA+JUjIkRHzZgWc0CgyKevlQVEuh7zcxwf3TikadlcdXj6cRgT+hwrl0fXrcU9mwqpU/xjO2H/z8JFKLwRZg0BHZ/Z/r3TQgY/7eI2smOkJunAESrrqlEwARxrBgRpPEbm3TW2gmxrWciWgxtozZxwlKzy0/563/06K5mAX8fM1lihV2eH3/UQj64OJRaeLSgAd3LvDlHPwLDR1fpURofqjFvoQwkPH/EbWf7BXLImp2fjSSr8zXhAZYDnZt"
+}

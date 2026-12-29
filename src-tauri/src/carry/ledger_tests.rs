@@ -48,7 +48,7 @@ fn everything_set_here_is_said_and_nothing_that_is_only_a_default() {
         ("pref/undoSeconds", json!(30)),
         (
             "device/a",
-            json!({ "name": "PC a", "platform": "windows", "cleans": [] }),
+            json!({ "name": "PC a", "platform": "windows", "cleans": [ME] }),
         ),
     ] {
         assert_eq!(value(&items, key), Some(&expected), "{key}");
@@ -510,4 +510,136 @@ fn an_imported_archive_stays_on_this_computer() {
         1
     );
     assert_eq!(a.text("SELECT COUNT(*) FROM rule").as_deref(), Some("2"));
+}
+
+#[test]
+fn the_lists_of_auto_delete_come_along_and_never_switch_it_on() {
+    let mut a = furnished();
+    let mut b = Pc::new("b");
+    let id = b.add_account(ME, ME);
+    let looked = b.look(2_000, &a.says(1_000));
+
+    assert!(looked.touched.auto_delete);
+    assert_eq!(
+        b.text("SELECT group_concat(pattern || ignores_kept) FROM autodelete_sender")
+            .as_deref(),
+        Some("ads.example.net1,news@example.com0")
+    );
+    assert_eq!(
+        b.text("SELECT word FROM autodelete_keep").as_deref(),
+        Some("your order")
+    );
+    assert_eq!(
+        b.text("SELECT hours || times_json || every || enabled FROM autodelete")
+            .as_deref(),
+        Some("72[420]600")
+    );
+    assert_eq!(
+        looked.items["device/a"].value.as_ref().expect("a")["cleans"],
+        json!([ME])
+    );
+    assert_eq!(
+        looked.items["device/b"].value.as_ref().expect("b")["cleans"],
+        json!([])
+    );
+
+    // Taken out here, and gone there. Switched on here, and said so.
+    b.run(&format!(
+        "DELETE FROM autodelete_sender WHERE pattern = 'ads.example.net';
+         UPDATE autodelete SET enabled = 1 WHERE account_id = {id};"
+    ));
+    let said = b.says(3_000);
+    assert_eq!(
+        said["device/b"].value.as_ref().expect("b")["cleans"],
+        json!([ME])
+    );
+    a.look(4_000, &said);
+    assert_eq!(
+        a.text("SELECT group_concat(pattern) FROM autodelete_sender")
+            .as_deref(),
+        Some("news@example.com")
+    );
+}
+
+#[test]
+fn a_sender_that_would_take_in_everybody_is_handed_on_and_not_used() {
+    let mut pc = Pc::new("a");
+    pc.add_account(ME, ME);
+    let item = |value| Item::stamped(Some(value), 1_000, "mac", None);
+    let looked = pc.look(
+        2_000,
+        &Items::from([
+            (
+                "sender/me@example.org/*.com".to_string(),
+                item(json!({ "ignoresKept": true })),
+            ),
+            (
+                "sender/me@example.org/@ads.example".to_string(),
+                item(json!({})),
+            ),
+            (
+                "sender/me@example.org/shop.example".to_string(),
+                item(json!({})),
+            ),
+            ("keep/me@example.org/ab".to_string(), item(json!(true))),
+            (
+                "autodelete/me@example.org".to_string(),
+                item(json!({ "hours": -1 })),
+            ),
+        ]),
+    );
+
+    assert_eq!(
+        pc.text("SELECT group_concat(pattern) FROM autodelete_sender")
+            .as_deref(),
+        Some("shop.example")
+    );
+    assert_eq!(
+        pc.text("SELECT COUNT(*) FROM autodelete_keep").as_deref(),
+        Some("0")
+    );
+    assert_eq!(
+        pc.text("SELECT COUNT(*) FROM autodelete").as_deref(),
+        Some("0")
+    );
+    // Not one of them is taken for something that was deleted here.
+    let said = pc.says(3_000);
+    assert_eq!(said.len(), looked.items.len());
+    assert!(said.values().all(|item| !item.is_deleted()));
+}
+
+#[test]
+fn when_it_last_ran_goes_along_and_is_no_setting() {
+    let mut pc = furnished();
+    pc.says(1_000);
+    let key = "cleaned/me@example.org";
+    let me = pc.me.clone();
+    let tx = pc.conn.transaction().expect("begin");
+    say(
+        &tx,
+        &me,
+        2_000,
+        key,
+        json!({ "at": 1, "device": "a", "moved": [] }),
+    )
+    .expect("say");
+    tx.commit().expect("commit");
+
+    let looked = pc.look(3_000, &Items::new());
+    assert!(!looked.changed_here);
+    assert_eq!(
+        (looked.items[key].changed, looked.items[key].by.as_str()),
+        (2_000, "a")
+    );
+
+    // Another computer has run since.
+    let later = Item::stamped(
+        Some(json!({ "at": 9, "device": "mac" })),
+        4_000,
+        "mac",
+        None,
+    );
+    let looked = pc.look(5_000, &Items::from([(key.to_string(), later.clone())]));
+    assert_eq!(looked.items[key], later);
+    assert!(!looked.touched.anything());
 }

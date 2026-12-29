@@ -17,6 +17,7 @@ import { AdvancedSettings } from './AdvancedSettings'
 import { AppearanceSettings } from './AppearanceSettings'
 import { PrivacyStatement } from './PrivacyStatement'
 import { SignatureSettings } from './SignatureSettings'
+import { AutoDeleteSettings } from './AutoDeleteSettings'
 import { SyncSettings } from './SyncSettings'
 import { UpdateSettings } from './UpdateSettings'
 import { PANES, paneFrom } from './panes'
@@ -215,6 +216,7 @@ function Panes() {
               <JunkSettings />
             </>
           )}
+          {pane === 'autodelete' && <AutoDeleteSettings />}
           {pane === 'privacy' && (
             <>
               <ReadingSettings />

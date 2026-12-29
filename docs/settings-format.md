@@ -1,8 +1,8 @@
 # How Halcyon carries settings between computers
 
-This is the format both apps read and write: Halcyon for Mac, which has it now, and Halcyon for Windows, which is to follow. It is version 1. If the two ever disagree with this page, one of them has a bug.
+This is the format both apps read and write: Halcyon for Mac and Halcyon for Windows. It is version 1. If the two ever disagree with this page, one of them has a bug.
 
-An app without Auto-Delete keeps the items `autodelete`, `sender` and `keep` as it found them, and says `"cleans": []` of itself.
+Both have Auto-Delete by now, and take turns at it; see there. A version without it keeps the items `autodelete`, `sender`, `keep` and `cleaned` as it found them, and says `"cleans": []` of itself.
 
 ## The idea
 
@@ -16,7 +16,7 @@ There is no server of ours. The settings are one encrypted file, and the file is
 
 The file is the same in all three. In a mailbox or in Drive it is locked with a **recovery code** that Halcyon makes, and a backup is locked with a **password** the user chooses.
 
-Never in it: passwords, tokens, the recovery code, mail, or the names of anybody the user has not made a VIP, blocked or named in a rule themselves.
+Never in it: passwords, tokens, the recovery code, mail (of what Auto-Delete has moved there are only hashes), or the names of anybody the user has not made a VIP, blocked or named in a rule themselves.
 
 ## The locked file
 
@@ -122,6 +122,7 @@ A key is a kind, a slash, and what it is about. In every part but the last, `%` 
 | `autodelete/<address>` | `hours`: a number, or null for mail of any age; `times`: minutes after midnight; `every`: minutes or null |
 | `sender/<address>/<pattern>` | One sender whose mail Auto-Delete clears: `ignoresKept` |
 | `keep/<address>/<word>` | `true`. Mail with this word in its subject stays |
+| `cleaned/<address>` | When Auto-Delete last ran, where, and what it moved. See "Taking turns" |
 | `role/<address>/<role>` | `path`. The role is one the user has chosen: `drafts`, `sent`, `junk`, `trash`, `archive` |
 | `favourite/<address>/<path>` | `position` |
 | `favourite/builtin/<name>` | `position`. The names: `allInboxes`, `vips`, `flagged`, `allDrafts`, `allSent` |
@@ -148,6 +149,59 @@ Preferences: `theme` (`system`, `light`, `dark`), `density` (`compact`, `default
 - **A signature is made safe** the same way as the HTML of a message.
 - What needs something that is not there yet **waits**: a rule for the mailbox it files into, a signature for its account. It is not a deletion.
 - A rule with a condition or an action you do not know is not put in place at all. With a part left out it would do something else.
+
+## Auto-Delete
+
+Both apps have to clear the same mail, whichever of them runs. So this is part of the format.
+
+### What it clears
+
+- **A pattern** is trimmed, lower-cased, and loses one leading `@`. With an `@` in it, it has to fit the whole address; without one, the domain, or the domain has to end in `.` and the pattern. So `x.org` takes its subdomains and not `notx.org`. `*` stands for any run of characters, also none, and also `.` and `@`. Nothing else is a wildcard.
+- It is held against the address of `From`, the first one if there are several. Never against a name, `Sender` or `Reply-To`.
+- **Refused**: no `.` in it; white space or one of `, ; : < > "`; more than one `@`; nothing on one side of it. And a pattern that would take in almost everybody: take its domain, split at the points, and drop leading labels that are only `*`. It is too broad with fewer than two labels left, with none before the public suffix, or if one before it has a `*` and none there has three characters in a row without one. The suffix is the last label, or the last two where the last has two letters and the one before it is one of `ac co com edu firm gen gov govt ind ltd mil ne net nic nhs or org plc res sch`. A whole address without `*` is never too broad.
+- **Where**: every mailbox of the account but Sent, Drafts, Junk, the bin and Gmail's All Mail, those that only have such a name, and the one these settings are in. A message Gmail shows under several labels is one message.
+- **Which mail**, by `INTERNALDATE`: what is newer than the earlier of these two: `hours` ago; and the last good run less one hour, or when Auto-Delete was last switched on here if that was later. All of it if `hours` is null.
+- **What stays**: flagged mail; mail with a reminder, also once it has come; mail with a `keep` word in its subject, unless its sender has `ignoresKept`; mail from the user's own address, unless exactly that address is listed; and what was cleared once and is back.
+- A keep word is any part of the subject, without regard to case, and has three characters or more.
+- Ask the server which of them are flagged just before moving them. If it does not answer, nothing goes.
+- Mail is moved to the bin and never erased. What the server refuses to move was not cleared, and is tried again.
+
+**What is back** is known from a list of everything that was moved: the same `Message-ID`, and the same subject or the same `INTERNALDATE`, because some senders give everything the same `Message-ID`. Without a `Message-ID`: the same address, subject and date.
+
+### When
+
+- A run is due at the earlier of these: `every` minutes (5 at least) after the last good run, cut to the whole minute; and the first of `times` after it that is not more than six hours ago. A change of the times, or switching it on, counts as a run here.
+- After a failure it is tried again every 10 minutes, six tries in all, and then not before the next one is due.
+
+### Taking turns
+
+Where more than one computer has an address in the `cleans` of its `device` item, one of them runs and the others stand by. All of this is only between them: a computer that is alone writes nothing.
+
+```json
+{
+  "at": 1798502400000,
+  "device": "6f1c…",
+  "moved": [{ "id": "57113c5c42ec0376", "from": "4a17202c0f720ed0", "subject": "239b26347845f8af", "date": 1798498800 }]
+}
+```
+
+- `at`: when the last good run began, in milliseconds. It is the last good run **for every computer**, for what a run clears as well as for when one is due.
+- `device`: who ran. That one **has the job**, for as long as its `device` item has the address in its `cleans`. Not `by`, which changes when settings are put together.
+- `moved`: what no computer is to clear, because it was moved once and the user has taken it back, or because one of them has a reminder for it. The reminders themselves are not shared. The first 16 hex digits of the SHA-256 of the UTF-8 text: `id` of the `Message-ID` without its brackets, or null; `from` of the address in lower case; `subject` of the decoded subject, with every run of spaces, tabs and line ends made one space, none at the ends, **and its case left as it is**, because languages do not agree on lower case; without one, that of the empty text. `date` is `INTERNALDATE` in seconds. The entry above is for `<offer-1@news.example.com>`, `News@Example.com` and a subject that came as `Große ÄNDERUNG:`, a line end, a tab and `50 % off`.
+
+1. **Look first.** When a run is due, exchange the settings before it, unless that was done in the last five minutes.
+2. An `at` more than ten minutes ahead of one's own clock is treated as not there.
+3. **Who has the job runs when it is due.** Afterwards it writes the item and exchanges at once, if it moved something, if it has only just got the job, or if `at` would be more than an hour old **when its next run is due**. Otherwise it writes nothing: every write is a message added and one removed.
+4. **Another takes the job** once the run is ten minutes overdue and `at` is at least 70 minutes old. It exchanges, looks again, and runs if that is still so. Never in the first half hour after Auto-Delete was switched on there: the one that ran alone until then has to be heard first.
+5. **A computer that was alone has written nothing**, so there may be no item, or an old one that knows nothing of what was moved since. As soon as it sees another in `cleans`, one whose own last good run is more than an hour later than `at`, or that finds no item, writes it from that run and exchanges at once. If there is no item and nobody has a good run, the smaller id runs when it is ten minutes overdue and the others at twenty.
+6. **If the exchange does not work**, the one that has the job runs all the same. Any other waits, tries again every ten minutes, and says so to the user: `at` stands still for it, and it would run beside the one that has the job every time. Nothing is lost by waiting, because the next run looks back to the last good one.
+7. When the user asks for a run it is made, and the item is written after it. **Where Auto-Delete is off** only `moved` is added to, and `at` and `device` stay as they are: such a run looks back no further than `hours`, and the one that has the job may have been off for longer. If there is no item, one is written with `at` 0 and oneself as `device`. 0 means that nobody has run, and what goes into `moved` is limited by `hours` alone then.
+
+**Writing `moved`**: put together what is there and what one has moved oneself. Of what was moved **only what the server has moved**, never what is still waiting or was refused: another computer would take that for something the user has taken back. **A computer that finds the item without something it has moved itself adds it**, and leaves `at` and `device` alone: two may have written at the same moment, and then only one of the two is left.
+
+What goes in and what is left out must not go back and forth between two computers. A run can clear nothing older than `hours` before now, or an hour before `at` if that is earlier. Add only what is newer than that, and leave out only what is a day older. With `hours` null, both lists together keep their newest 1,000, by date and then by `id`, and only what is among those is added.
+
+`cleaned` is a state and not a setting. It is not in a backup, it is never a difference when a computer joins, and the later `changed` is right.
 
 ## Merging
 
@@ -178,7 +232,7 @@ A computer that joins may be new, or may have had settings of its own for years.
   - `account`: only its `name`, when that is just the address. The rest of the account goes by the side the user chose, and only the name is taken from the other side.
 
   If both are as they come, or both have been set, the side the user chose counts.
-- **`sender` is the exception to the last two**: there the later `changed` counts, as usual. Bringing back a sender would delete mail.
+- **`sender` and `cleaned` are the exception to the last two**: there the later `changed` counts, as usual. Bringing back a sender would delete mail.
 - Whatever wins over something different is stamped **later than both**, so that it is right for every computer that has heard of either.
 - **The same rule made by hand on both is one rule.** So is the same smart mailbox. They are the same if everything but `order` and `enabled` is, however the JSON is written: read `when` the way you read your own and compare that. It goes on under their key.
 - **Somebody who is a VIP on one side and blocked on the other** is what the winning side says. The other item is deleted.

@@ -11825,3 +11825,84 @@ word. Both are in 1.0.4, which is in the Store, and were in 1.0.1 already.
   an error, and Sync stayed on.
 - **Not tried in a real account: a change by `Message-ID`.** Nor does a test drop the connection in the
   middle of the search.
+
+## 2026-12-29 — Auto-Delete, taking turns with the Mac
+
+On the branch `settings-sync`, not pushed. The user asked for it "just like the mac app", so that mail
+is cleared while the Mac is off, and for only one of the two to do it when both are open.
+
+### Added
+
+- **Auto-Delete**: mail from senders the user has chosen goes to the Bin by itself, at chosen times and
+  at an interval. Settings → Auto-Delete, one list for each account, with a look at what would go,
+  Run Now, and a log of what went. "Auto-Delete from Sender…" in the message menu. The code is
+  `src-tauri/src/autodelete/`, migration 0022.
+- **What it does is the Mac app's, rule by rule**, and those rules are now in `docs/settings-format.md`,
+  because either computer may be the one that runs. The Mac's session wrote them down for this.
+- **Taking turns.** Whoever ran last goes on. The other looks ten minutes after a run was due and takes
+  over once the first has been silent for 70 minutes. They know of each other by a new item in the
+  settings file, `cleaned/<address>`: when, who, and hashes of what was moved. A computer that is
+  alone in this writes nothing.
+- `tests/autodelete_gate.rs`, against the Dovecot rig, which has a second account for it.
+
+### Changed
+
+- **The lists that came from the Mac are used now.** Until today they were kept in `carried` and handed on
+  unread. Migration 0022 has them put in place at the next look. Whether Auto-Delete is on is never
+  taken over: the user switches it on, for each account and each computer.
+- A sender in the shared settings that would take in nearly everybody is not used, wherever it is from.
+- `sync::engine::SyncEngine::alone` keeps the syncs of an account waiting during a run.
+
+### Notes
+
+- **The server is asked first, and the store follows.** Everything else in the app is the other way
+  about. A move that is refused after the store has made it looks like a message the user has taken
+  back out of the Bin, and those are left alone for ever. The Mac app had exactly that at first.
+- What was moved is never cleared out of the log, for the same reason. The other computer knows it by
+  the hashes. Without them it would delete what the user had just taken back from the first: the
+  Mac's session tried that and saw it.
+- **A computer that cannot reach the settings waits**, unless it has the job. It says so on the page. It
+  would run beside the other every time otherwise.
+- The hash is of the subject as it is written, not in lower case: Rust and Swift do not agree on lower
+  case for every letter.
+- **Mail with a reminder stays, also once the reminder has come**, or a message somebody asked to see again
+  at three would be gone by four. The reminder is not shared, but its mail is among what no computer is to
+  clear, so it stays on the other one too.
+- **Run Now where Auto-Delete is off** tells the others what it moved and not when. It looks back no further
+  than a day, and the one with the job may have been off for longer.
+- Only mail that is in the store is looked at. In a mailbox other than the Inbox that is the newest 200
+  at first and everything since, so "At any time" does not reach older mail there.
+- On Windows it runs only while a window is open: closing the last one ends the app.
+
+### Incidents
+
+- The proposal for taking turns had holes, and the two sessions found them in each other's versions before
+  anything was built: rescued mail deleted by the second computer; an hourly run whose item was 59
+  minutes and 46 seconds old, not renewed, and taken over at eleven past; a computer that had run
+  alone for weeks and was not heard before a new one took its job; two that wrote at the same moment;
+  a computer without Sync that ran beside the other; and an entry added and left out by turns.
+- The question in the message menu had a button that stuck out of its sheet, and would have at any longer
+  domain. Seen in a picture of the real app. The choice is in the sheet now.
+- For its own run the page could say it had been on "another computer". Found in the test with the Mac.
+- I called the browser tests passed when one had failed: the list of Settings pages did not have the new one.
+  A command after the tests had given its own exit code.
+
+### Verified
+
+- `autodelete_gate` against the rig: what goes and what stays, mail taken back, a server that refuses the
+  move, and two computers that know of each other only by the settings mailbox. With the turn-taking
+  broken on purpose the last one fails.
+- Two computers over days, simulated: 5 schedules, 400 runs of 4 days. With both always open it never
+  changed hands; with both coming and going, at most one doubled run in four days.
+- **With the Mac app's own engine**, on a made-up account on the rig, in both directions: each took over from the
+  other after 80 minutes of silence and moved the three it had to; what the user had taken back from the other
+  stayed, and so did what had a reminder only there. The first did not take the job back.
+- Files of either app open in the other, with subjects chosen to be awkward.
+- **The real app**, a debug build in a data folder of its own: preview, adding a sender, the question for a
+  provider everybody uses, Run Now, the log, a mail taken back, the message menu, and the page while
+  another computer has the job.
+- The upgrade on a copy of the user's own store, looked at in numbers and deleted after: every sender and word
+  that had come from the Mac was put in place, nothing was switched on, and nothing counted as changed here.
+- `npm run verify` in parts: format, lint, styles, types, 522 page tests, 206 browser tests, clippy, and 1,385
+  Rust tests. `carry_gate`, `folders_gate` and `audit_gate` on the rig as well.
+- **Not tried**: a real mailbox, a real sleep of the computer, Gmail and Yahoo, three computers.

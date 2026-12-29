@@ -30,7 +30,7 @@ function passesTheRustGuard(pane: string): boolean {
 }
 
 describe('the settings panes', () => {
-  it('is the seven docs/06 Phase 11 asks for, and Sync', () => {
+  it('is the seven docs/06 Phase 11 asks for, Sync and Auto-Delete', () => {
     expect(PANES.map((pane) => pane.label)).toEqual([
       'General',
       'Accounts',
@@ -38,6 +38,7 @@ describe('the settings panes', () => {
       'Composing',
       'Signatures',
       'Rules',
+      'Auto-Delete',
       'Privacy',
       'Advanced',
     ])

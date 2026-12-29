@@ -219,6 +219,11 @@ impl SyncEngine {
         )
     }
 
+    /// Keeps every sync and push of an account waiting for as long as the guard is held.
+    pub async fn alone(&self, account_id: i64) -> tokio::sync::OwnedMutexGuard<()> {
+        self.lock_for(account_id).await.lock_owned().await
+    }
+
     /// Runs one full pass for an account: connect, discover, first page, backfill.
     ///
     /// Serialised across accounts by the mutex. docs/03 §5 allows 2–4 connections *per

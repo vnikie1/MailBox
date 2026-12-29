@@ -28,7 +28,7 @@ import { Reader } from '@/features/reader/Reader'
 import { RedirectSheet } from '@/features/reader/RedirectSheet'
 import { Sidebar } from '@/features/sidebar/Sidebar'
 import { allNodes, buildSidebar, selectionForNode } from '@/features/sidebar/model'
-import { MailboxPicker, useUndo } from '@/features/organise'
+import { AutoDeleteSheet, MailboxPicker, useUndo } from '@/features/organise'
 import { useShortcuts } from '@/app/useShortcuts'
 import { ShortcutSheet } from '@/features/help/ShortcutSheet'
 import { CommandPalette } from '@/features/palette'
@@ -135,6 +135,7 @@ export function AppShell() {
 
   const [movingTo, setMovingTo] = useState(false)
   const [redirecting, setRedirecting] = useState(false)
+  const [autoDeleting, setAutoDeleting] = useState<number[]>([])
   const [savingSearch, setSavingSearch] = useState(false)
   const [showingShortcuts, setShowingShortcuts] = useState(false)
   const [showingPalette, setShowingPalette] = useState(false)
@@ -401,6 +402,10 @@ export function AppShell() {
       },
       [toast, failed],
     ),
+
+    autoDelete: useCallback(() => {
+      setAutoDeleting(selectedMessageIds)
+    }, [selectedMessageIds]),
 
     undo,
     redo,
@@ -768,6 +773,13 @@ export function AppShell() {
           subject={selectedMessage?.subject ?? ''}
         />
       )}
+
+      <AutoDeleteSheet
+        messageIds={autoDeleting}
+        onClose={() => {
+          setAutoDeleting([])
+        }}
+      />
 
       {mailboxMenu.sheets}
 

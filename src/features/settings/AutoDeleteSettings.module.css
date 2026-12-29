@@ -1,0 +1,118 @@
+/* Settings → Auto-Delete. */
+
+/* A plain answer in the control column, on the same line as its label. */
+.text {
+  max-width: var(--measure-prose);
+  margin: 0;
+  color: var(--label-1);
+  font-size: var(--t-subhead-size);
+  line-height: var(--t-subhead-leading);
+  overflow-wrap: anywhere;
+}
+
+/* Why the last try did not work. Weight and not colour: standing rule 2 keeps red for flags. */
+.trouble {
+  composes: text;
+  font-weight: var(--t-title3-weight);
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  width: 100%;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.item {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-4);
+  align-items: center;
+  min-height: var(--field-height);
+}
+
+/* A sender and what it takes in, one under the other. It is what gives way in the row. */
+.sender {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.name {
+  overflow: hidden;
+  color: var(--label-1);
+  font-size: var(--t-subhead-size);
+  line-height: var(--t-subhead-leading);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.add {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-4);
+  align-items: start;
+  width: 100%;
+}
+
+.field {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+/* However long it gets, what comes after it stays within reach. */
+.scroll {
+  width: 100%;
+  max-height: var(--settings-report-max-height);
+  overflow: auto;
+}
+
+.scroll:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring);
+  outline-offset: calc(var(--hairline) * -1);
+}
+
+.table {
+  width: 100%;
+  color: var(--label-1);
+  font-size: var(--t-subhead-size);
+  line-height: var(--t-subhead-leading);
+  border-collapse: collapse;
+}
+
+.table th,
+.table td {
+  padding: var(--sp-2) var(--sp-4) var(--sp-2) 0;
+  font-weight: inherit;
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+.table thead th {
+  color: var(--label-2);
+  font-size: var(--t-footnote-size);
+}
+
+.lines {
+  width: 100%;
+  height: var(--settings-report-max-height);
+  padding: var(--sp-4);
+  color: var(--label-1);
+  font-family: var(--font-mono);
+  font-size: var(--t-subhead-size);
+  line-height: var(--t-subhead-leading);
+  background: var(--fill-hover);
+  border: 0;
+  border-radius: var(--field-radius);
+  resize: none;
+  user-select: text;
+}
+
+.lines:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring);
+}

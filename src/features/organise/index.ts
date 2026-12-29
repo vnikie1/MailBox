@@ -7,6 +7,7 @@
  */
 
 export { ActionEditor, type ActionEditorProps } from './ActionEditor'
+export { AutoDeleteSheet, type AutoDeleteSheetProps } from './AutoDeleteSheet'
 export { FlagMenu, type FlagMenuProps } from './FlagMenu'
 export { PredicateEditor, type PredicateEditorProps } from './PredicateEditor'
 export { BLANK_CONDITION, fromFlat, opsFor, takesValue, toFlat } from './predicateShape'

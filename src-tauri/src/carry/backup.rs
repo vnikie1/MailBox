@@ -16,12 +16,17 @@ use super::locked::{Key, Lock, LockError, LockedFile, Opener, Password};
 pub fn write(items: &Items, password: &Password) -> Result<Vec<u8>, LockError> {
     let live: Items = items
         .iter()
-        .filter(|(_, item)| !item.is_deleted())
+        .filter(|(name, item)| !item.is_deleted() && !is_state(name))
         .map(|(name, item)| (name.clone(), item.clone()))
         .collect();
 
     let key = Key::fresh(&Opener::Password(password.clone()))?;
     Ok(key.seal(&items::write(&live))?.to_bytes())
+}
+
+/// When Auto-Delete last ran, and what it moved: that has happened, and nobody has set it.
+fn is_state(name: &str) -> bool {
+    name.starts_with("cleaned/")
 }
 
 /// Opens a backup with its password.
@@ -54,8 +59,8 @@ pub fn restore(
 
     for (name, item) in backup.iter().filter(|(_, item)| !item.is_deleted()) {
         let mut item = item.clone();
-        // Which computers there are is not for a backup to say.
-        if matches!(ItemKey::read(name), Some(ItemKey::Device(_))) {
+        // Which computers there are is not for a backup to say, nor when they last ran.
+        if matches!(ItemKey::read(name), Some(ItemKey::Device(_))) || is_state(name) {
             continue;
         }
         // Said now, and later than anything known here, so that every computer believes it. That
@@ -171,6 +176,25 @@ mod tests {
         assert!(!items[sender].is_deleted());
         assert!(items[sender].changed >= 3_000);
         assert!(!items.contains_key("device/old"));
+    }
+
+    #[test]
+    fn a_backup_does_not_say_when_auto_delete_last_ran() {
+        let mut pc = furnished();
+        let key = "cleaned/me@example.org".to_string();
+        let ran = items::Item::stamped(Some(json!({ "at": 5 })), 1_000, "a", None);
+        let items = pc.look(1_000, &Items::from([(key.clone(), ran)])).items;
+        assert!(items.contains_key(&key));
+
+        let password = Password::typed("correct horse");
+        let read_back =
+            read(&write(&items, &password).expect("written"), &password).expect("opens");
+        assert!(!read_back.contains_key(&key));
+        assert!(read_back.contains_key("sender/me@example.org/news@example.com"));
+
+        // Nor does one that some other version has put it in.
+        let mut new = Pc::new("b");
+        assert!(!restore_on(&mut new, 2_000, &items).contains_key(&key));
     }
 
     #[test]

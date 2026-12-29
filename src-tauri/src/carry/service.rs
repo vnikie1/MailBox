@@ -18,7 +18,7 @@ use crate::db::{Db, DbError};
 use crate::sync::events::Events;
 
 use super::exchange::{self, Codes, Home, Keys, Leaving, Trouble};
-use super::here::{set_setting, setting, Touched, DISPLAY};
+use super::here::{set_setting, setting, Computer, Touched, DISPLAY};
 use super::items::{Items, Key};
 use super::join::{Difference, Side};
 use super::ledger;
@@ -237,6 +237,20 @@ impl Carrier {
                 }
             }
         }
+    }
+
+    /// This computer among the others, and when it last exchanged settings with them. `None` while
+    /// Sync is off, when it knows nothing of what they do.
+    pub async fn among(&self) -> Result<Option<(Computer, Option<i64>)>, DbError> {
+        if self.db.read(kept_in).await?.is_none() {
+            return Ok(None);
+        }
+        let home = Local::open(&self.db).await?;
+        let last = self.db.read(|conn| setting(conn, LAST)).await?;
+        Ok(Some((
+            home.me().clone(),
+            last.and_then(|text| text.parse().ok()),
+        )))
     }
 
     async fn is_on(&self) -> bool {
@@ -567,6 +581,7 @@ impl Carrier {
                 "accounts": touched.accounts,
                 "mailboxes": touched.mailboxes,
                 "organise": touched.organise,
+                "autoDelete": touched.auto_delete,
             }),
         );
         self.events.emit(STATUS_EVENT, Value::Null);

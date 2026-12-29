@@ -232,11 +232,14 @@ pub enum Key {
     Rule(String),
     Pref(String),
     Device(String),
+    AutoDelete(String),
+    Sender { address: String, pattern: String },
+    Keep { address: String, word: String },
 }
 
 impl Key {
-    /// `None` for a kind this app has nothing for: one from a newer version, or one that belongs
-    /// to Auto-Delete, which only the Mac has. Its item is kept as it is.
+    /// `None` for a kind this app has nothing for, one from a newer version. Its item is kept as it
+    /// is. Also for `cleaned`: it is not a setting, and `autodelete` writes and reads it itself.
     pub fn read(key: &str) -> Option<Self> {
         let (kind, about) = key.split_once('/')?;
         if about.is_empty() {
@@ -256,6 +259,15 @@ impl Key {
             "rule" => Key::Rule(whole()),
             "pref" => Key::Pref(whole()),
             "device" => Key::Device(whole()),
+            "autodelete" => Key::AutoDelete(whole()),
+            "sender" => {
+                let (address, pattern) = in_two(about)?;
+                Key::Sender { address, pattern }
+            }
+            "keep" => {
+                let (address, word) = in_two(about)?;
+                Key::Keep { address, word }
+            }
             "role" => {
                 let (address, role) = in_two(about)?;
                 Key::Role { address, role }
@@ -287,6 +299,11 @@ impl std::fmt::Display for Key {
             Key::Rule(id) => write!(formatter, "rule/{id}"),
             Key::Pref(name) => write!(formatter, "pref/{name}"),
             Key::Device(id) => write!(formatter, "device/{id}"),
+            Key::AutoDelete(address) => write!(formatter, "autodelete/{address}"),
+            Key::Sender { address, pattern } => {
+                write!(formatter, "sender/{}/{pattern}", part(address))
+            }
+            Key::Keep { address, word } => write!(formatter, "keep/{}/{word}", part(address)),
         }
     }
 }

@@ -65,6 +65,9 @@ impl Pc {
             "smart_mailbox",
             "favourite",
             "mailbox_role",
+            "autodelete",
+            "autodelete_sender",
+            "autodelete_keep",
             "mailbox",
         ]
         .iter()
@@ -180,6 +183,11 @@ pub fn furnished() -> Pc {
            INSERT INTO vip (address, added_at) VALUES ('ada@example.org', 1);
            INSERT INTO blocked_sender (address, blocked_at) VALUES ('pest@example.org', 1);
            INSERT INTO flag_name (color, name) VALUES ('red', 'Today');
+           INSERT INTO autodelete (account_id, enabled, hours, times_json, every, chosen)
+           VALUES ({me}, 1, 72, '[420]', 60, 1);
+           INSERT INTO autodelete_sender (account_id, pattern, ignores_kept)
+           VALUES ({me}, 'news@example.com', 0), ({me}, 'ads.example.net', 1);
+           INSERT INTO autodelete_keep (account_id, word) VALUES ({me}, 'your order');
            INSERT INTO smart_mailbox (name, predicate_json) VALUES
              ('Unread', '{{"type":"is","value":{{"field":"isUnread","op":"isTrue","value":""}}}}');"#
     ));

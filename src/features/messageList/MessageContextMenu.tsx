@@ -3,6 +3,7 @@ import {
   Archive,
   Ban,
   BellOff,
+  CalendarX2,
   CircleSlash,
   CornerUpLeft,
   FolderInput,
@@ -25,7 +26,7 @@ import { MenuItem, MenuSeparator, MenuSwatchRow } from '@/ui'
  *
  * ## What is here and what is not
  *
- * Mail's menu has nineteen rows. This has fourteen, and the five that are missing are missing
+ * Mail's menu has nineteen rows. This has fourteen of them, and the five that are missing are missing
  * because standing rule 18 forbids a menu item that does nothing:
  *
  *  - **Open** — there is no window that shows one stored message. The app opens three kinds of
@@ -73,6 +74,7 @@ export interface MessageMenuActions {
   setFlag: (colour: string | null) => void
   blockSender: (address: string) => void
   unblockSender: (address: string) => void
+  autoDelete: () => void
 }
 
 export function MessageContextMenu({ rows, flagNames, blocked, actions }: MessageContextMenuProps) {
@@ -95,6 +97,7 @@ export function MessageContextMenu({ rows, flagNames, blocked, actions }: Messag
   const allMuted = rows.length > 0 && rows.every((row) => row.muted)
 
   const sender = only?.fromAddr ?? null
+  const senders = new Set(rows.flatMap((row) => row.fromAddr?.toLowerCase() ?? [])).size
   const isBlocked = sender !== null && blocked.has(sender.toLowerCase())
 
   return (
@@ -186,6 +189,15 @@ export function MessageContextMenu({ rows, flagNames, blocked, actions }: Messag
           if (isBlocked) actions.unblockSender(sender)
           else actions.blockSender(sender)
         }}
+      />
+      {/* For a selection too: it asks before it lists anybody. */}
+      <MenuItem
+        label={
+          senders > 1 ? `Auto-Delete from ${String(senders)} Senders…` : 'Auto-Delete from Sender…'
+        }
+        icon={CalendarX2}
+        disabled={senders === 0}
+        onClick={actions.autoDelete}
       />
 
       <MenuSeparator />

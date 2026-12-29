@@ -14,7 +14,7 @@ pub mod locked;
 pub mod mailbox;
 pub mod service;
 #[cfg(test)]
-mod testing;
+pub(crate) mod testing;
 
 use rusqlite::{params, Connection};
 

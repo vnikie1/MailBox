@@ -136,7 +136,7 @@ fn to_be_asked(key: &Key, ours: &Value, theirs: &Value) -> bool {
             _ => false,
         },
         // Only where both have set it: what nobody has set overrules nothing.
-        Key::Signature(_) | Key::Notify(_) => {
+        Key::Signature(_) | Key::Notify(_) | Key::AutoDelete(_) => {
             let name = key.to_string();
             !as_it_comes(&name, ours) && !as_it_comes(&name, theirs) && different()
         }
@@ -146,6 +146,8 @@ fn to_be_asked(key: &Key, ours: &Value, theirs: &Value) -> bool {
         | Key::Builtin(_)
         | Key::Vip(_)
         | Key::Blocked(_)
+        | Key::Sender { .. }
+        | Key::Keep { .. }
         | Key::Device(_) => false,
     }
 }
@@ -268,9 +270,12 @@ fn between(
         ours
     };
 
-    // By the clock, as usual: which computers there are, and the senders whose mail Auto-Delete
-    // clears on the Mac. One of those that came back would delete mail.
-    if name.starts_with("sender/") || name.starts_with("device/") {
+    // By the clock, as usual: which computers there are, when Auto-Delete last ran, and the senders
+    // whose mail it clears. One of those that came back would delete mail.
+    if ["sender/", "device/", "cleaned/"]
+        .iter()
+        .any(|kind| name.starts_with(kind))
+    {
         return Some(later.clone());
     }
     let key = Key::read(name);
@@ -436,7 +441,6 @@ fn as_it_comes(name: &str, value: &Value) -> bool {
             canonical(value)
                 == canonical(&json!({ "enabled": true, "vipOnly": false, "sound": false }))
         }
-        // Not understood here, and joined by the same rule as on the Mac.
         Some("autodelete") => {
             canonical(value)
                 == canonical(&json!({ "hours": 24, "times": [420, 1260], "every": null }))

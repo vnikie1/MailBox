@@ -128,6 +128,11 @@ const MIGRATIONS: &[Migration] = &[
         name: "carried_settings",
         sql: include_str!("../../migrations/0021_carried_settings.sql"),
     },
+    Migration {
+        version: 22,
+        name: "auto_delete",
+        sql: include_str!("../../migrations/0022_auto_delete.sql"),
+    },
 ];
 
 /// Applies whatever has not been applied yet. Safe to call on every start.

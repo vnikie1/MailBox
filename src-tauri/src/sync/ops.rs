@@ -571,7 +571,7 @@ const MAX_SET_LEN: usize = 7_000;
 /// Consecutive UIDs become a range — `4:7` for 4, 5, 6 and 7 — and nothing else does. The UIDs
 /// in one operation are whatever the user happened to select, and a range spanning a gap would
 /// touch messages they did not choose. That is a correctness point, not a performance one.
-fn sequence_sets(uids: &[u32]) -> Vec<String> {
+pub(crate) fn sequence_sets(uids: &[u32]) -> Vec<String> {
     let mut sorted = uids.to_vec();
     sorted.sort_unstable();
     sorted.dedup();
@@ -1081,7 +1081,7 @@ pub fn enqueue(tx: &Transaction<'_>, account_id: i64, op: &Op) -> Result<(), DbE
 ///
 /// Unknown on either side is not a change: an operation queued before the value was recorded,
 /// or a server that sends none, is applied as it always was.
-fn stale(queued: Option<u32>, selected: Option<u32>) -> bool {
+pub(crate) fn stale(queued: Option<u32>, selected: Option<u32>) -> bool {
     matches!((queued, selected), (Some(q), Some(s)) if q != 0 && s != 0 && q != s)
 }
 

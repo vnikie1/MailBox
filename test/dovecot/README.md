@@ -80,6 +80,12 @@ The password is in `users/passwd` in plaintext and is meant to be. It guards a d
 container of generated mail on a LAN, and pretending otherwise by hashing it would suggest it
 protects something.
 
+`cleaner@halcyon.test`, with the same password, is for `autodelete_gate`, and `page@halcyon.test` for
+looking at the app with a few messages in it. Every run of Auto-Delete
+begins with a whole sync, which would read the other account's fifty thousand messages, and the gate
+empties the account before each test. An existing rig needs the line added to its own copy of
+`users/passwd`; Dovecot reads that file anew by itself.
+
 ## What the seed data is for
 
 Fifty thousand identical messages would prove nothing. `seed.sh` produces threads of twenty

@@ -123,7 +123,7 @@ fn role_from_attributes(attributes: &[String]) -> Option<Role> {
 /// Matched on the **leaf** name, lowercased, after stripping a provider's container prefix.
 /// Deliberately conservative: an unrecognised folder becomes a plain folder, which is
 /// harmless, whereas a wrong guess sends deleted mail somewhere the user will not look.
-fn role_from_name(path: &str, delimiter: Option<&str>) -> Option<Role> {
+pub fn role_from_name(path: &str, delimiter: Option<&str>) -> Option<Role> {
     if path.eq_ignore_ascii_case("INBOX") {
         return Some(Role::Inbox);
     }

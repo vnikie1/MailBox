@@ -513,3 +513,18 @@ fn what_belongs_to_auto_delete_is_joined_as_the_mac_does_it() {
         .items;
     assert!(!said["keep/me@example.org/invoice"].is_deleted());
 }
+
+#[test]
+fn when_auto_delete_last_ran_is_what_was_said_last_whichever_side_counts() {
+    let key = "cleaned/me@example.org";
+    for side in [Side::Ours, Side::Theirs] {
+        let mut pc = furnished();
+        let earlier = Item::stamped(Some(json!({ "at": 1, "device": "a" })), 1_000, "a", None);
+        let later = Item::stamped(Some(json!({ "at": 2, "device": "z" })), 2_000, "z", None);
+        pc.look(3_000, &Items::from([(key.to_string(), later.clone())]));
+
+        let theirs = Items::from([(key.to_string(), earlier)]);
+        assert!(pc.compare(&theirs).is_empty());
+        assert_eq!(pc.join(4_000, &theirs, side).items[key], later);
+    }
+}
