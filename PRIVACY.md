@@ -56,7 +56,7 @@ Sync carries your settings from one of your computers to another. **It is off un
 
 **What is in it.** The names, addresses and servers of your accounts, your signatures, rules, smart mailboxes and favourites with the names of the mailboxes they refer to, flag names, VIPs, blocked senders, Auto-Delete lists and times, notification choices and preferences, and the names of your computers. Never your mail, a password, or a sign-in token: on a new computer you sign in to each account yourself.
 
-If you use Auto-Delete on more than one computer, the file also says which of them ran it last and when, so that only one does it at a time. With that it keeps fingerprints of the messages that were moved to the Trash or that you set a reminder for: short one-way codes made from the sender, subject and message number, not the words themselves. They let your other computers leave alone what you have taken out of the Trash again.
+If you use Auto-Delete on more than one computer, the file also says which of them ran it last and when, so that only one does it at a time. With that it keeps fingerprints of the messages that were moved to the Trash or that you set a reminder for: short one-way codes made from the sender, subject and message number, not the words themselves, and the time the message arrived. They let your other computers leave alone what you have taken out of the Trash again.
 
 **How it is protected.** The file is encrypted on your computer before it leaves it, with a recovery code that Halcyon makes and shows only to you. Whoever keeps the file for you, your email provider or Google, cannot read it. Neither can we, and we cannot recover the code if you lose it.
 
