@@ -1,20 +1,22 @@
 //! Auto-Delete as the app runs it: when to look, whether it is this computer's turn, and what the
 //! page of Settings shows.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use std::time::Duration;
 
 use chrono::Local;
-use rusqlite::Connection;
+use rusqlite::{Connection, Transaction};
 use serde::Serialize;
 use serde_json::{json, Value};
 use tokio::sync::{Mutex, Notify};
+use tokio::time::Instant;
 use ts_rs::TS;
 
 use crate::carry::here::Computer;
 use crate::carry::ledger;
 use crate::carry::service::Carrier;
+use crate::clock;
 use crate::db::{Db, DbError};
 use crate::sync::engine::SyncEngine;
 use crate::sync::events::Events;
@@ -24,7 +26,7 @@ use super::pattern::{self, SenderReach};
 use super::run::{self, Failed, Job, Outcome, Why};
 use super::schedule::{self, MINUTE, TRIES};
 use super::store::{self, Settings};
-use super::turns::{Cleaned, Mark, Standing, Turn, FRESH, TRY_AGAIN};
+use super::turns::{Cleaned, Mark, Standing, Turn, FRESH, SETTLING, TRY_AGAIN};
 
 /// Something on the page has changed: a run, or what the other computers have said.
 pub const CHANGED_EVENT: &str = "autodelete:changed";
@@ -133,6 +135,13 @@ pub struct AutoDeleteOffer {
     pub is_listed: bool,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Ask {
+    /// Not again right after it has failed: without a network every minute would try for minutes.
+    InTurn,
+    Now,
+}
+
 /// What the settings file says about an account, for this computer.
 #[derive(Debug, Clone, Default)]
 struct Known {
@@ -140,6 +149,8 @@ struct Known {
     /// The ids of the other computers that clear it, and what they are called.
     others: Vec<String>,
     names: Vec<String>,
+    /// Whether there is any other computer, clearing it or not.
+    has_company: bool,
     /// Under which name the item is there.
     key: String,
     cleaned: Option<Cleaned>,
@@ -169,6 +180,10 @@ impl Known {
             let (Some((me, _)), Some(id)) = (among, name.strip_prefix("device/")) else {
                 continue;
             };
+            if id == me.id {
+                continue;
+            }
+            known.has_company = true;
             let is_on = value
                 .get("cleans")
                 .and_then(Value::as_array)
@@ -178,7 +193,7 @@ impl Known {
                         .filter_map(Value::as_str)
                         .any(|cleaned| cleaned.eq_ignore_ascii_case(address))
                 });
-            if is_on && id != me.id {
+            if is_on {
                 known.others.push(id.to_string());
                 known.names.push(
                     value
@@ -201,6 +216,7 @@ impl Known {
         Standing {
             me: &self.me,
             others: &self.others,
+            has_company: self.has_company,
             cleaned: self.cleaned.as_ref(),
             own_last: settings.last_run_at,
             switched_on: settings.switched_on_at.unwrap_or(0),
@@ -253,8 +269,14 @@ fn due(settings: &Settings, standing: &Standing<'_>, now: &chrono::DateTime<Loca
     }
 }
 
+/// Whether so much time went by between two looks that this computer has to be taken for one that was
+/// just opened.
+fn has_slept(before: i64, after: i64) -> bool {
+    after - before >= SETTLING
+}
+
 fn millis() -> i64 {
-    chrono::Utc::now().timestamp_millis()
+    clock::millis()
 }
 
 /// Managed by Tauri, and shared with the timer.
@@ -270,6 +292,10 @@ pub struct AutoDelete {
     waiting: parking_lot::Mutex<HashSet<i64>>,
     /// When an exchange was last tried and failed.
     unheard: parking_lot::Mutex<Option<i64>>,
+    /// When it was last tried to find out about a run that was cut off, for each account.
+    unsettled: parking_lot::Mutex<HashMap<i64, i64>>,
+    /// When the app was opened, or the computer last woke up. `None` once that no longer matters.
+    opened: parking_lot::Mutex<Option<Instant>>,
     wake: Notify,
 }
 
@@ -284,13 +310,15 @@ impl AutoDelete {
             running: parking_lot::Mutex::new(None),
             waiting: parking_lot::Mutex::new(HashSet::new()),
             unheard: parking_lot::Mutex::new(None),
+            unsettled: parking_lot::Mutex::new(HashMap::new()),
+            opened: parking_lot::Mutex::new(Some(Instant::now())),
             wake: Notify::new(),
         }
     }
 
     /// Runs for as long as the app does. Looks at every whole minute, and right after waking.
     pub async fn run(self: Arc<Self>) {
-        tokio::time::sleep(FIRST).await;
+        tokio::time::sleep(clock::real(FIRST)).await;
 
         loop {
             if let Err(error) = self.round().await {
@@ -298,15 +326,32 @@ impl AutoDelete {
             }
 
             let rest = MINUTE - millis().rem_euclid(MINUTE);
-            let rest = Duration::from_millis(u64::try_from(rest).unwrap_or(0));
+            let rest = clock::real(Duration::from_millis(u64::try_from(rest).unwrap_or(0)));
+            let before = millis();
             tokio::select! {
                 () = tokio::time::sleep(rest) => {}
                 () = self.wake.notified() => {}
             }
+            // Meant to be a minute at most. Windows says when the computer has woken up, and may
+            // say it after this; and nobody says it of an app that was only held up.
+            if has_slept(before, millis()) {
+                *self.opened.lock() = Some(Instant::now());
+            }
         }
     }
 
-    /// Look now: the computer has woken up, or something was set.
+    /// The computer has just woken up.
+    pub fn woken(&self) {
+        *self.opened.lock() = Some(Instant::now());
+        self.look();
+    }
+
+    /// As if it had been open for long. For the tests, which have no three minutes.
+    pub fn has_settled(&self) {
+        *self.opened.lock() = None;
+    }
+
+    /// Look now: something was set.
     pub fn look(&self) {
         self.wake.notify_one();
     }
@@ -314,32 +359,31 @@ impl AutoDelete {
     /// Everything that is due by now, one account after the other. The timer calls it.
     pub async fn round(&self) -> Result<(), DbError> {
         let _busy = self.busy.lock().await;
-        let accounts = self.db.read(store::switched_on).await?;
-        if accounts.is_empty() {
-            self.waiting.lock().clear();
-            return Ok(());
-        }
+        let accounts = self.db.read(store::all).await?;
 
+        // Also where it is off: a run may have been asked for there.
         let mut unsent = false;
         for settings in &accounts {
-            unsent |= self.keep_up(settings).await?;
+            self.settle(settings.account_id).await?;
+            unsent |= self.keep_up(settings.account_id).await?;
         }
 
         // Whoever is not alone in this asks the others first, once for all accounts.
         let mut heard = true;
         let mut wanted = Vec::new();
-        for settings in accounts {
-            if self.is_our_turn(&settings).await?.is_some() {
-                wanted.push(settings.account_id);
+        for settings in accounts.into_iter().filter(|settings| settings.enabled) {
+            if let Some(turn) = self.is_our_turn(&settings).await? {
+                wanted.push((settings.account_id, turn));
             }
         }
         if self.has_to_ask(&wanted).await? {
-            heard = self.exchange().await;
+            heard = self.exchange(Ask::InTurn).await;
             unsent = unsent && !heard;
         }
 
+        let mut has_run = false;
         let mut waiting = HashSet::new();
-        for account_id in wanted {
+        for (account_id, _) in wanted {
             // As it is now: an exchange may have changed the times, the list and whose turn it is.
             let settings = self
                 .db
@@ -351,19 +395,51 @@ impl AutoDelete {
             let Some(turn) = self.is_our_turn(&settings).await? else {
                 continue;
             };
-            if !heard && turn == Turn::TakeOver {
-                waiting.insert(account_id);
-                continue;
+            if turn == Turn::TakeOver {
+                if !heard {
+                    waiting.insert(account_id);
+                    continue;
+                }
+                tracing::info!(account_id, "auto-delete: taking over");
             }
-            unsent |= self.run_one(&settings, Why::Due).await?.1;
+            has_run |= self.run_one(&settings, Why::Due, turn).await?.1;
         }
 
         let was = std::mem::replace(&mut *self.waiting.lock(), waiting.clone());
         for account_id in was.symmetric_difference(&waiting) {
             self.changed(*account_id);
         }
-        if unsent {
-            self.exchange().await;
+        if has_run {
+            self.exchange(Ask::Now).await;
+        } else if unsent {
+            self.exchange(Ask::InTurn).await;
+        }
+        Ok(())
+    }
+
+    /// Finds out what became of a run that was cut off: the app was killed, or the answer was lost.
+    /// Not left to the next run, which may be another computer's: until then that one is not told
+    /// what was moved here, and would clear what the user has taken back.
+    async fn settle(&self, account_id: i64) -> Result<(), DbError> {
+        let is_open = self
+            .db
+            .read(move |conn| store::has_unsettled(conn, account_id))
+            .await?;
+        let tried = self.unsettled.lock().get(&account_id).copied();
+        if !is_open || tried.is_some_and(|tried| (millis() - tried).abs() < TRY_AGAIN) {
+            return Ok(());
+        }
+
+        self.unsettled.lock().insert(account_id, millis());
+        let read = self
+            .engine
+            .sync_account(self.events.as_ref(), &self.db, account_id)
+            .await;
+        if read.is_ok() {
+            self.db
+                .write(move |tx| store::settle(tx, account_id))
+                .await?;
+            self.unsettled.lock().remove(&account_id);
         }
         Ok(())
     }
@@ -376,54 +452,32 @@ impl AutoDelete {
             .await
     }
 
-    /// What no other computer is to clear, of what a run could still find: what was moved here, and
-    /// what the user wants to be reminded of here.
-    async fn own_marks(&self, settings: &Settings, at: i64) -> Result<Vec<Mark>, DbError> {
-        let settings = settings.clone();
-        let since = schedule::oldest_anywhere(settings.times.hours, at, millis());
-        self.db
-            .read(move |conn| {
-                let mut marks = store::moved(conn, settings.account_id, since)?;
-                marks.extend(find::reminders(conn, &settings, since)?);
-                Ok(marks)
-            })
-            .await
-    }
-
     /// Tells the others what they cannot know: that it ran here while it was alone, and what it
     /// moved that the item does not say. Returns whether there is something to send.
-    async fn keep_up(&self, settings: &Settings) -> Result<bool, DbError> {
-        let known = self.known(&settings.address).await?;
-        let standing = known.standing(settings, millis());
-        if standing.is_alone() {
-            return Ok(false);
-        }
-
-        let hours = settings.times.hours;
-        let at = standing.said_run().map_or(i64::MAX, |cleaned| cleaned.at);
-        let own = self
-            .own_marks(settings, at.min(settings.last_run_at.unwrap_or(i64::MAX)))
-            .await?;
-        let say = match settings.last_run_at {
-            Some(last) if standing.has_to_speak_up() => {
-                Some(standing.after_a_run(last, &own, hours))
-            }
-            _ => standing.completed(&own, hours),
-        };
-
-        match say {
-            Some(say) => self.say(&known.key, &say).await.map(|()| true),
-            None => Ok(false),
-        }
+    async fn keep_up(&self, account_id: i64) -> Result<bool, DbError> {
+        self.tell(account_id, |settings, standing, own| {
+            standing.untold(settings.enabled, own, settings.times.hours)
+        })
+        .await
     }
 
-    async fn say(&self, key: &str, cleaned: &Cleaned) -> Result<(), DbError> {
-        let Some((me, _)) = self.carrier.among().await? else {
-            return Ok(());
+    /// Writes down what `what` makes of what is known, for the others, and returns whether that was
+    /// anything.
+    ///
+    /// All in one step. The settings are exchanged beside this, and what was worked out from what was
+    /// known a moment ago would take the place of what another has said since.
+    async fn tell(
+        &self,
+        account_id: i64,
+        what: impl FnOnce(&Settings, &Standing<'_>, &[Mark]) -> Option<(Cleaned, Option<i64>)>
+            + Send
+            + 'static,
+    ) -> Result<bool, DbError> {
+        let Some(among) = self.carrier.among().await? else {
+            return Ok(false);
         };
-        let (key, value) = (key.to_string(), cleaned.write());
         self.db
-            .write(move |tx| ledger::say(tx, &me, millis(), &key, value))
+            .write(move |tx| tell(tx, among, account_id, what))
             .await
     }
 
@@ -433,18 +487,30 @@ impl AutoDelete {
             return Ok(None);
         }
         let known = self.known(&settings.address).await?;
-        let now = Local::now();
+        let now = clock::local();
         let standing = known.standing(settings, now.timestamp_millis());
 
-        Ok(due(settings, &standing, &now)
+        let turn = due(settings, &standing, &now)
             .filter(|due| due.not_before <= now.timestamp_millis())
-            .map(|due| standing.turn(due.at))
-            .filter(|turn| *turn != Turn::Theirs))
+            .map(|due| standing.turn(due.at));
+        if let Some(turn) = turn {
+            tracing::debug!(account_id = settings.account_id, ?turn, "auto-delete: due");
+        }
+        let settling = Duration::from_millis(SETTLING.unsigned_abs());
+        let is_settling = self
+            .opened
+            .lock()
+            .is_some_and(|opened| opened.elapsed() < clock::real(settling));
+        Ok(turn.filter(|turn| match turn {
+            Turn::Mine => true,
+            Turn::TakeOver => !is_settling,
+            Turn::Theirs => false,
+        }))
     }
 
-    /// Whether any of these is shared with another computer, and the last exchange too long ago.
-    async fn has_to_ask(&self, accounts: &[i64]) -> Result<bool, DbError> {
-        for account_id in accounts {
+    /// Whether any of these is shared with another computer, and has to be asked about first.
+    async fn has_to_ask(&self, accounts: &[(i64, Turn)]) -> Result<bool, DbError> {
+        for (account_id, turn) in accounts {
             let account_id = *account_id;
             let Some(settings) = self
                 .db
@@ -457,18 +523,18 @@ impl AutoDelete {
             let is_old = known
                 .exchanged
                 .is_none_or(|exchanged| (millis() - exchanged).abs() > FRESH);
-            if !known.others.is_empty() && is_old {
+            if !known.others.is_empty() && (is_old || *turn == Turn::TakeOver) {
                 return Ok(true);
             }
         }
         Ok(false)
     }
 
-    /// Exchanges the settings, but not again right after that has failed. Returns whether what is
-    /// known is as the others have it.
-    async fn exchange(&self) -> bool {
+    /// Exchanges the settings. Returns whether what is known is as the others have it.
+    async fn exchange(&self, ask: Ask) -> bool {
         let tried = *self.unheard.lock();
-        if tried.is_some_and(|tried| (millis() - tried).abs() < TRY_AGAIN) {
+        let is_too_soon = tried.is_some_and(|tried| (millis() - tried).abs() < TRY_AGAIN);
+        if ask == Ask::InTurn && is_too_soon {
             return false;
         }
 
@@ -482,26 +548,26 @@ impl AutoDelete {
         &self,
         settings: &Settings,
         why: Why,
+        turn: Turn,
     ) -> Result<(Result<Outcome, Failed>, bool), DbError> {
         let account_id = settings.account_id;
-        let known = self.known(&settings.address).await?;
         let began = millis();
-        let standing = known.standing(settings, began);
 
         *self.running.lock() = Some(account_id);
         self.changed(account_id);
-        let job = Job {
-            account_id,
-            why,
-            began,
-            last_run: standing.last_run(),
-            cleaned: known.cleaned.clone(),
-        };
-        let result = run::run(&self.engine, self.events.as_ref(), &self.db, &job).await;
+        let result = self.read_and_clear(account_id, why, turn, began).await;
         *self.running.lock() = None;
 
         let noted = match &result {
-            Ok(outcome) => self.note(settings, &known, began, *outcome).await,
+            Ok(Some(outcome)) => self.note(account_id, began, *outcome).await,
+            // Another has made this run, or it was switched off meanwhile. No failure.
+            Ok(None) => {
+                tracing::debug!(
+                    account_id,
+                    "auto-delete: due no more once the mail was read"
+                );
+                Ok(false)
+            }
             Err(error) => {
                 tracing::warn!(account_id, %error, "auto-delete: a run did not work");
                 let sentence = error.sentence();
@@ -512,17 +578,62 @@ impl AutoDelete {
             }
         };
         self.changed(account_id);
-        Ok((result, noted?))
+        Ok((result.map(Option::unwrap_or_default), noted?))
     }
 
-    async fn note(
+    /// `None` where the run turned out not to be due here any more.
+    async fn read_and_clear(
         &self,
-        settings: &Settings,
-        known: &Known,
+        account_id: i64,
+        why: Why,
+        turn: Turn,
         began: i64,
-        outcome: Outcome,
-    ) -> Result<bool, DbError> {
-        let account_id = settings.account_id;
+    ) -> Result<Option<Outcome>, Failed> {
+        run::read(&self.engine, self.events.as_ref(), &self.db, account_id).await?;
+
+        // Whatever another has moved and the user has taken back has to be known before anything
+        // goes, however short ago the last time was, and also where no other clears this account by
+        // itself: it can be asked to. Not before the mail is read: that may take minutes, while the
+        // network is away, or a night, if the computer sleeps in the middle of it. And the server can
+        // be reached now.
+        let is_synchronised = self.carrier.among().await?.is_some();
+        let heard = !is_synchronised || self.exchange(Ask::Now).await;
+
+        let settings = self
+            .db
+            .read(move |conn| store::settings(conn, account_id))
+            .await?;
+        let Some(settings) = settings else {
+            return Ok(None);
+        };
+        if why == Why::Due {
+            let now = if settings.enabled {
+                self.is_our_turn(&settings).await?
+            } else {
+                None
+            };
+            let Some(now) = now else {
+                return Ok(None);
+            };
+            // The one that has the job goes on: then only Sync does not work.
+            if !heard && (turn == Turn::TakeOver || now == Turn::TakeOver) {
+                return Ok(None);
+            }
+        }
+
+        let known = self.known(&settings.address).await?;
+        let job = Job {
+            account_id,
+            why,
+            began,
+            last_run: known.standing(&settings, began).last_run(),
+            cleaned: known.cleaned.clone(),
+        };
+        let outcome = run::clear(&self.engine, self.events.as_ref(), &self.db, &job).await?;
+        Ok(Some(outcome))
+    }
+
+    async fn note(&self, account_id: i64, began: i64, outcome: Outcome) -> Result<bool, DbError> {
         tracing::info!(
             account_id,
             moved = outcome.moved,
@@ -533,28 +644,19 @@ impl AutoDelete {
             .write(move |tx| store::ran(tx, account_id, began, outcome.moved, outcome.refused))
             .await?;
 
-        let standing = known.standing(settings, millis());
-        if !settings.enabled {
-            let own = self.own_marks(settings, 0).await?;
-            let Some(say) = standing.after_a_run_aside(&own, settings.times.hours) else {
-                return Ok(false);
-            };
-            self.say(&known.key, &say).await?;
-            return Ok(true);
-        }
-
-        let next = settings.times.schedule.next(began, &Local::now());
-        if !standing.is_worth_saying(outcome.moved, next) {
-            return Ok(false);
-        }
-
-        let own = self.own_marks(settings, began).await?;
-        self.say(
-            &known.key,
-            &standing.after_a_run(began, &own, settings.times.hours),
-        )
-        .await?;
-        Ok(true)
+        self.tell(account_id, move |settings, standing, own| {
+            let times = &settings.times;
+            let next = times.schedule.next(began, &clock::local());
+            standing.told_of_a_run(
+                settings.enabled,
+                began,
+                outcome.moved,
+                own,
+                times.hours,
+                next,
+            )
+        })
+        .await
     }
 
     fn changed(&self, account_id: i64) {
@@ -574,13 +676,10 @@ impl AutoDelete {
             return Ok(Outcome::default());
         };
 
-        // What the user has taken back on another computer stays also now, if that can be heard.
-        if self.has_to_ask(&[account_id]).await? {
-            self.exchange().await;
-        }
-        let (result, unsent) = self.run_one(&settings, Why::Asked).await?;
+        // It asks the others before it moves anything, and then runs also if nothing could be heard.
+        let (result, unsent) = self.run_one(&settings, Why::Asked, Turn::Mine).await?;
         if unsent {
-            self.exchange().await;
+            self.exchange(Ask::Now).await;
         }
         result
     }
@@ -600,7 +699,7 @@ impl AutoDelete {
         Ok(Some(status(
             settings,
             &known,
-            &Local::now(),
+            &clock::local(),
             running == Some(account_id),
             waits,
         )))
@@ -655,6 +754,42 @@ impl AutoDelete {
     pub async fn offer(&self, message_ids: Vec<i64>) -> Result<Vec<AutoDeleteOffer>, DbError> {
         self.db.read(move |conn| offer(conn, &message_ids)).await
     }
+}
+
+/// See [`AutoDelete::tell`].
+fn tell(
+    tx: &Transaction<'_>,
+    among: (Computer, Option<i64>),
+    account_id: i64,
+    what: impl FnOnce(&Settings, &Standing<'_>, &[Mark]) -> Option<(Cleaned, Option<i64>)>,
+) -> Result<bool, DbError> {
+    let Some(settings) = store::settings(tx, account_id)? else {
+        return Ok(false);
+    };
+    let known = Known::read(tx, Some(&among), &settings.address)?;
+    if !known.has_company {
+        return Ok(false);
+    }
+
+    let now = millis();
+    let standing = known.standing(&settings, now);
+    // What no other computer is to clear, of what a run could still find: what was moved here, and
+    // what the user wants to be reminded of here.
+    let last = [
+        standing.said_run().map(|cleaned| cleaned.at),
+        settings.last_run_at,
+    ];
+    let last = last.into_iter().flatten().min().unwrap_or(0);
+    let since = schedule::oldest_anywhere(settings.times.hours, last, now);
+    let mut own = store::moved(tx, account_id, since)?;
+    own.extend(find::reminders(tx, &settings, since)?);
+
+    let Some((say, time)) = what(&settings, &standing, &own) else {
+        return Ok(false);
+    };
+    let time = time.unwrap_or(ledger::ONLY_MORE);
+    ledger::say(tx, &among.0, time, &known.key, say.write())?;
+    Ok(true)
 }
 
 fn status(

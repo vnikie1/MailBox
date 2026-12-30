@@ -1,4 +1,5 @@
-//! One run: read the account, find what goes, ask the server once more, move it.
+//! One run: read the account, look at what the others have done, find what goes, ask the server once
+//! more, move it.
 //!
 //! **The server first, and the store after its yes.** Everything else the user does here is the
 //! other way about, because they are looking at it. Nobody is looking at this, and a move the
@@ -10,6 +11,7 @@ use std::collections::{BTreeMap, HashSet};
 use rusqlite::{params, OptionalExtension, Transaction};
 use serde_json::json;
 
+use crate::clock;
 use crate::db::{query, write, Db, DbError};
 use crate::sync::engine::{self, SyncEngine};
 use crate::sync::events::Events;
@@ -82,24 +84,34 @@ struct Batch {
     messages: Vec<Found>,
 }
 
-pub async fn run(
+/// The first half: reads the account. What is new is most of what goes, and somebody may have flagged
+/// or taken back something elsewhere.
+///
+/// Apart from [`clear`], because this can take long. A server that does not answer is tried for minutes,
+/// and a computer may sleep in the middle of it. What the others have done has to be looked at
+/// after that, and right before anything is moved.
+pub async fn read(
+    engine: &SyncEngine,
+    events: &dyn Events,
+    db: &Db,
+    account_id: i64,
+) -> Result<(), Failed> {
+    engine.sync_account(events, db, account_id).await?;
+    db.write(move |tx| store::settle(tx, account_id)).await?;
+    Ok(())
+}
+
+/// The second half: moves what goes.
+pub async fn clear(
     engine: &SyncEngine,
     events: &dyn Events,
     db: &Db,
     job: &Job,
 ) -> Result<Outcome, Failed> {
     let account_id = job.account_id;
-
-    // First of all what is new, which is most of what goes, and what somebody has flagged or taken
-    // back elsewhere.
-    engine.sync_account(events, db, account_id).await?;
-
     let wanted = job.clone();
     let (bin, batches) = db
-        .write(move |tx| {
-            store::settle(tx, account_id)?;
-            Ok((find::bin(tx, account_id)?, batches(tx, &wanted)?))
-        })
+        .write(move |tx| Ok((find::bin(tx, account_id)?, batches(tx, &wanted)?)))
         .await?;
     let bin = bin.ok_or(Failed::NoBin)?;
     if batches.is_empty() {
@@ -206,7 +218,7 @@ async fn move_batch(
     let free = not_flagged(session, &uids).await?;
 
     let (account_id, why) = (job.account_id, job.why);
-    let now = chrono::Utc::now().timestamp_millis();
+    let now = clock::millis();
     let going = db
         .write(move |tx| {
             let is_wanted = why == Why::Asked

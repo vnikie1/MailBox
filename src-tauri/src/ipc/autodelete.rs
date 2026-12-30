@@ -36,7 +36,7 @@ impl From<Failed> for AppError {
 }
 
 fn now() -> i64 {
-    chrono::Utc::now().timestamp_millis()
+    crate::clock::millis()
 }
 
 /// A change by the user. The page and the timer hear of it once it is stored.

@@ -20,8 +20,12 @@ const SILENCE: i64 = 70 * MINUTE;
 const NEWCOMER: i64 = 30 * MINUTE;
 /// A clock may be wrong by this much.
 const AHEAD: i64 = 10 * MINUTE;
-/// How old an exchange may be that a run relies on.
+/// How old an exchange may be for the first look, before the mail is read. Right before anything is
+/// moved everybody asks, however short ago the last time was.
 pub const FRESH: i64 = 5 * MINUTE;
+/// How long a computer that was just opened, or has woken up, leaves the job to the one that has it:
+/// that one may have been opened in the same moment, and first has its mail to read.
+pub const SETTLING: i64 = 3 * MINUTE;
 /// How often one that has to wait for Sync tries it.
 pub const TRY_AGAIN: i64 = 10 * MINUTE;
 /// With mail of any age there is no end to what could come back.
@@ -161,6 +165,18 @@ impl Cleaned {
             "moved": self.moved.iter().map(Mark::write).collect::<Vec<_>>(),
         })
     }
+
+    /// With these in the list too. `None` when there is nothing to add.
+    fn with(&self, marks: &[Mark], hours: Option<i64>, now: i64) -> Option<Self> {
+        let moved = together(&self.moved, marks, hours, self.at, now);
+        let known: HashSet<&Mark> = self.moved.iter().collect();
+
+        let has_more = moved.iter().any(|mark| !known.contains(mark));
+        has_more.then(|| Self {
+            moved,
+            ..self.clone()
+        })
+    }
 }
 
 /// What is known of one account when a decision is due.
@@ -169,6 +185,9 @@ pub struct Standing<'a> {
     pub me: &'a str,
     /// The other computers with Auto-Delete on for this account.
     pub others: &'a [String],
+    /// Whether there is any other computer. One where it is off may still be asked for a run, and
+    /// has to know then what was moved here.
+    pub has_company: bool,
     pub cleaned: Option<&'a Cleaned>,
     /// When the last good run on this computer began.
     pub own_last: Option<i64>,
@@ -187,6 +206,7 @@ pub enum Turn {
 }
 
 impl Standing<'_> {
+    /// Whether nobody else clears this account by itself. Somebody may still have to be told.
     pub fn is_alone(&self) -> bool {
         self.others.is_empty()
     }
@@ -254,7 +274,9 @@ impl Standing<'_> {
     /// is when the next one is due.
     pub fn is_worth_saying(&self, moved: usize, next: Option<i64>) -> bool {
         if self.is_alone() {
-            return false;
+            // Nobody waits to hear when it ran. What it moved may be taken back, and must not be
+            // moved again by a run the user asks another computer for.
+            return self.has_company && moved > 0;
         }
 
         moved > 0
@@ -278,7 +300,7 @@ impl Standing<'_> {
     /// looked no further back than usual, so the one with the job must not take the time of it for
     /// its own last run, and it goes on having the job. `None` when there is nothing to say.
     pub fn after_a_run_aside(&self, own: &[Mark], hours: Option<i64>) -> Option<Cleaned> {
-        if self.is_alone() {
+        if !self.has_company {
             return None;
         }
         if self.cleaned.is_some() {
@@ -296,18 +318,72 @@ impl Standing<'_> {
     /// The item with what this computer has moved and the item does not say. `None` when there is
     /// nothing to add: two that wrote at the same moment leave only one of the two behind.
     pub fn completed(&self, own: &[Mark], hours: Option<i64>) -> Option<Cleaned> {
-        let cleaned = self.cleaned.filter(|_| !self.is_alone())?;
-        let moved = together(&cleaned.moved, own, hours, cleaned.at, self.now);
-        let known: HashSet<&Mark> = cleaned.moved.iter().collect();
-
-        moved
-            .iter()
-            .any(|mark| !known.contains(mark))
-            .then(|| Cleaned {
-                moved: moved.clone(),
-                ..cleaned.clone()
-            })
+        self.cleaned
+            .filter(|_| self.has_company)?
+            .with(own, hours, self.now)
     }
+
+    /// What there is to tell of what was moved here and the others may not know, some time after it
+    /// was: `None` when they know all of it. With the time of the item, or `None` for one in which
+    /// only the list has grown.
+    pub fn untold(
+        &self,
+        enabled: bool,
+        own: &[Mark],
+        hours: Option<i64>,
+    ) -> Option<(Cleaned, Option<i64>)> {
+        let last = self.own_last.filter(|_| enabled);
+        // It ran while it was alone, and there is somebody now who has to know when.
+        let speaks_up = self.has_to_speak_up()
+            || (self.has_company && self.cleaned.is_none() && !own.is_empty());
+
+        match last {
+            Some(last) if speaks_up => Some((self.after_a_run(last, own, hours), Some(last))),
+            _ => self.after_a_run_aside(own, hours).map(|say| (say, None)),
+        }
+    }
+
+    /// What there is to tell of a run here that began `at` and has just ended.
+    pub fn told_of_a_run(
+        &self,
+        enabled: bool,
+        at: i64,
+        moved: usize,
+        own: &[Mark],
+        hours: Option<i64>,
+        next: Option<i64>,
+    ) -> Option<(Cleaned, Option<i64>)> {
+        // Another has run since this one began, and was heard while mail was being moved here. It
+        // is right about when.
+        let is_overtaken = self.said_run().is_some_and(|cleaned| cleaned.at > at);
+        if !enabled || is_overtaken {
+            return self.after_a_run_aside(own, hours).map(|say| (say, None));
+        }
+
+        self.is_worth_saying(moved, next)
+            .then(|| (self.after_a_run(at, own, hours), Some(at)))
+    }
+}
+
+/// Two items about the same account have met, and `right` is the later. It is right about who ran and
+/// when. About what was moved they are both right: a list that was dropped would be mail that is
+/// moved again after the user has taken it back, and the one that wrote it may be closed for good.
+///
+/// `None` when the later one says it all.
+pub fn with_what_others_moved(
+    right: &Value,
+    others: &[Value],
+    hours: Option<i64>,
+    now: i64,
+) -> Option<Value> {
+    let marks: Vec<Mark> = others
+        .iter()
+        .filter_map(Cleaned::read)
+        .flat_map(|cleaned| cleaned.moved)
+        .collect();
+    Cleaned::read(right)?
+        .with(&marks, hours, now)
+        .map(|cleaned| cleaned.write())
 }
 
 /// Both lists in one. What is added is newer than what is left out, by a day, or two computers

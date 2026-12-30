@@ -2125,7 +2125,10 @@ async fn other_copies(
 ///
 /// Looked at by that one header and not by `ENVELOPE`: an envelope the parser cannot read takes the
 /// connection with it (`Caps::headers_only`), and any message the search finds could have one.
-async fn called(session: &mut ImapSession, message_id: &str) -> Result<Vec<u32>, SyncError> {
+pub(crate) async fn called(
+    session: &mut ImapSession,
+    message_id: &str,
+) -> Result<Vec<u32>, SyncError> {
     use futures::StreamExt;
 
     // Nothing is in every header.

@@ -16,8 +16,8 @@ use serde_json::{json, Value};
 use crate::db::DbError;
 
 use super::here::{predicate_in, Computer, Here};
-use super::items::{canonical, whole_number, Item, Items, Key};
-use super::ledger::{self, Looked, Row, Rows};
+use super::items::{self, canonical, whole_number, Item, Items, Key};
+use super::ledger::{self, Looked, Lost, Row, Rows};
 
 /// Whose settings count where the two differ.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -34,14 +34,16 @@ pub struct Difference {
     pub ours: Value,
 }
 
-/// Takes this computer in among the others. `now` is in milliseconds.
+/// Takes this computer in among the others. `now` is in milliseconds, and `copies` is what each copy
+/// there says.
 pub fn join(
     tx: &Transaction<'_>,
     me: &Computer,
     now: i64,
-    theirs: &Items,
+    copies: &[Items],
     side: Side,
 ) -> Result<Looked, DbError> {
+    let theirs = &items::together(copies);
     let before = ledger::load(tx)?;
     let mut rows = ours(tx, &before, me, now, theirs)?;
     after_theirs(&mut rows, theirs, me, now);
@@ -49,6 +51,14 @@ pub fn join(
     let opposed = opposed(&rows, theirs);
     let names: BTreeSet<String> = rows.keys().chain(theirs.keys()).cloned().collect();
     let mut changed = BTreeSet::new();
+
+    let mut lost = Lost::default();
+    for (name, item) in copies.iter().flatten() {
+        lost.gave_way(name, item);
+    }
+    for (name, row) in &rows {
+        lost.gave_way(name, &row.item);
+    }
 
     for name in names {
         let key = Key::read(&name);
@@ -85,6 +95,7 @@ pub fn join(
         }
     }
 
+    lost.put_back(&mut rows, me, now);
     ledger::settle(tx, me, now, &before, rows, &changed)
 }
 

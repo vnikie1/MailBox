@@ -177,13 +177,13 @@ pub fn settings(conn: &Connection, account_id: i64) -> Result<Option<Settings>, 
     Ok(Some(settings))
 }
 
-/// The accounts it is on for, and that are looked at for mail at all.
-pub fn switched_on(conn: &Connection) -> Result<Vec<Settings>, DbError> {
+/// Every account that is looked at for mail at all, whether it is on or not: a run can be asked for
+/// where it is off, and the other computers have to hear what that moved.
+pub fn all(conn: &Connection) -> Result<Vec<Settings>, DbError> {
     let ids: Vec<i64> = conn
         .prepare(
-            "SELECT account.id FROM account JOIN autodelete AS a ON a.account_id = account.id
-              WHERE a.enabled = 1 AND account.sync_enabled = 1
-              ORDER BY account.sort_order, account.id",
+            "SELECT id FROM account WHERE sync_enabled = 1 AND imap_host IS NOT NULL
+              ORDER BY sort_order, id",
         )?
         .query_map([], |row| row.get(0))?
         .collect::<rusqlite::Result<_>>()?;
@@ -453,6 +453,14 @@ pub fn reminded(tx: &Transaction<'_>, message_ids: &[i64], now: i64) -> Result<(
         statement.execute(params![id, now])?;
     }
     Ok(())
+}
+
+pub fn has_unsettled(conn: &Connection, account_id: i64) -> Result<bool, DbError> {
+    Ok(conn.query_row(
+        "SELECT EXISTS (SELECT 1 FROM autodelete_log WHERE account_id = ?1 AND state = 'moving')",
+        [account_id],
+        |row| row.get(0),
+    )?)
 }
 
 /// Finds out what became of those whose answer was lost. Only right after the account was read

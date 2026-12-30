@@ -11906,3 +11906,119 @@ is cleared while the Mac is off, and for only one of the two to do it when both 
 - `npm run verify` in parts: format, lint, styles, types, 522 page tests, 206 browser tests, clippy, and 1,385
   Rust tests. `carry_gate`, `folders_gate` and `audit_gate` on the rig as well.
 - **Not tried**: a real mailbox, a real sleep of the computer, Gmail and Yahoo, three computers.
+
+## 2026-12-29 — Trying Auto-Delete with two real apps
+
+The user asked for every case to be tried on both apps, "in a bullet proof way": one open, both open, the
+one opened first closed, both closed for a while and opened in either order.
+
+### Added
+
+- **Halcyon Test** (`--features test-copy`, `tools/build-test-copy.ps1`): the app under a name of its own,
+  with its own store and passwords and a clock that can run fast. A handover takes 70 minutes, and
+  three days have to be tried as well. `src/clock.rs` is the clock for Sync, Auto-Delete and reminders;
+  in every other build it is the computer's, and nothing can be set.
+- `tools/two-computers.mjs` plays one computer's part of a table: opens the test copy, closes it, kills
+  it, freezes it, cuts its network by a relay of its own, and writes down what it does.
+
+### Changed
+
+- **A computer that was just opened, or has woken up, leaves the job to the other for three minutes**, and
+  whoever is about to take it always asks first. Opened in the same moment after hours, both would have
+  run: the one because it had the job, the other because nobody had been heard of. The Mac's session
+  saw it before anything had been tried.
+- **What a run tells is dated to the run, and never to now.** Killed in the middle of a run and opened again
+  long after, a computer told its old news with a new date, overruled the one that had taken over, and
+  took the job back. Found by the Mac's session in its own trial, and the same here.
+
+- **Before anything is moved the other computers are asked, always.** Until now an exchange up to five
+  minutes old was good enough, and nobody was asked where no other computer clears the account by itself.
+  Both let a message go again that the user had just taken back: see below.
+- **What was moved is told as soon as there is any other computer**, also by the only one that has Auto-Delete
+  on, and by one where it is off and a run was asked for. "A computer that is alone writes nothing" was
+  the rule, and a `Run Now` on the other knew nothing of it.
+- **Two `cleaned` items that meet keep what both have moved.** The later one is still right about who ran and
+  when. The list of the other was dropped, and whoever had written it was to add it again at the next
+  look, which never comes if that computer is closed. An item for each computer would have needed no
+  joining at all; the Mac's session preferred not to have two forms to read for good.
+
+### Fixed
+
+- **A message without a `Message-ID` was in the list twice after every move and deletion**, on the computer that
+  had moved it, and stayed so. After a move the row waits for its new number and was known again by that id
+  alone. Older than Auto-Delete, and in the Store's versions. Such a message is known by its sender, date,
+  subject and size now. The Mac's session saw the Bin with everything in it twice, in the second case it
+  played with this app. In the user's own mail 57 of 1,614 messages have no id.
+- **A run could begin without having heard what another had done.** The one with the job goes on when it cannot
+  ask, which is right while only Sync is broken. But the network can come back while it is trying to read
+  the mail, and a computer can sleep in the middle of that. It would have cleared what the user had taken
+  back from the other meanwhile. A run is two halves now, and between reading and moving it asks and looks
+  again. `Run Now` asks first in any case. Found by the joint trial, with the network of the Mac cut for three
+  hours. Both have a test on the server that fails without them.
+- **A run that was cut off was only cleared up at this computer's own next run.** Where the other has the job by
+  then that may be never, and it was not told what had been moved: it would have deleted again what the
+  user took back. Now at the first look after the start.
+
+- **A message that was taken back could be moved again when Auto-Delete is on on one computer only.** Off on the
+  Mac and on on the PC, both closed for three days: `Run Now` on the Mac, the message taken back, the PC
+  opened, and it went a second time. The PC took itself for alone and asked nobody, and its first exchange
+  after the start ended a moment too late. Passed once and failed once in the joint trial, by a few
+  thousandths of a second. Reading the code for it brought up three more of the kind: the same the other way
+  about, the five minutes, and the five minutes counted across closing and opening the app.
+- **The word after a run was worked out from what was known before it.** The regular exchange goes on beside a run,
+  and what it brought while mail was being moved was written over. Worked out and written in one
+  transaction now. Found while reading, never seen to happen.
+- **A mail that had left a folder again before the app had read that folder stayed in it here for good.** A message
+  moved here waits in its new folder for the number the server gives it, and what has left a folder is found by
+  number. So one that was moved and taken back on the phone within the few minutes until the next full pass
+  was in the Bin and in the Inbox, and neither a later sync nor Rebuild put that right. Any move did it, by
+  hand as well as by Auto-Delete, in the Store's versions too. The Mac's session saw it in the joint trial, with
+  a network that came and went. No mail was at risk: a run looks only at messages that have a number. After a
+  folder has been read the server is now asked about the rows that still have none (`sync/parked.rs`): there, it
+  takes its number; still where it came from, because the server never made the move, it goes back there;
+  in neither, it goes. An answer that is a refusal, or makes no sense, removes nothing.
+- **Of two mails with one `Message-ID`, straight and through a list, each takes its own number after a move.** Which row
+  took which was left to chance.
+- **More than 200 mails moved into a folder at once all get their numbers**, also on a server without CONDSTORE, where
+  only the newest 200 were read back.
+
+### Incidents
+
+- **RivaTuner takes down the page of the app** on the user's PC about once in 15 starts, also when the page is
+  drawn without the graphics card: three crash reports, all in `RTSSHooks64.dll`. The window is blank then, and the
+  core goes on. The protection Windows has against such hooks (`ProcessExtensionPointDisablePolicy`) is not
+  inherited by the page's processes, so the app cannot switch it on for them. Not solved.
+- `tools/two-computers.mjs` tried to resume the processes it had once frozen again at every later `thaw`. Process
+  numbers are used again, so that could have been somebody else's program; the log says that every one of
+  them was gone. It forgets them now.
+- **"All of the user's cases have passed" was said at 02:52 and was true of those cases, and the fault above was
+  still there.** It needs Auto-Delete on on one side only, which none of the named ones had.
+- `tools/two-computers.mjs` got out of step in the trial that was to show whether it was closing and opening at
+  once that did it, and its first numbers said so wrongly. The crash reports settled it.
+- **The PC's Wi-Fi went away at 10:34 on 30 December and ended a case**, and the log said that the app had "ended
+  by itself". It had not: `tools/two-computers.mjs` lost its line to the test server, stopped on that, and took the
+  app along. The case was cut off, and passed when it was repeated. The script opens a lost line again now and asks again (a
+  line that says nothing for 20 seconds counts as lost), and an app it ends itself is not reported as ended.
+
+### Verified
+
+- **The joint trial, the real app here against the real one on the Mac, on the test server with the fast clock.** In the
+  night 37 of 38 cases passed; the one that failed is the mail that stayed in the Bin, above, and it passed twice with
+  the fix. The Mac's session then played again, with the copy that has all of the fixes, every case that touches
+  moving mail, lost lines or both apps side by side, and added these: both opened in the same moment, a mail moved by
+  hand while a run is due, a new recovery code, the old code still in use on the one that has the job (once on either
+  side), and two accounts with random half days. All passed. The Mac's session judges a case by what is on the server
+  and in both apps; here no step failed, no move was refused and no page was lost.
+- The code committed is the code of that copy: nothing in `src` or `src-tauri/src` was changed after it was built.
+- 1,405 Rust tests, 522 page tests and 206 browser tests; format, lint, types and clippy clean. On the test server
+  `autodelete_gate` (the test that needs a locked Bin was not run), `carry_gate`, `folders_gate` and `audit_gate`,
+  with solo@ in place of the usual accounts. `folders_gate` failed twice there at first, for want of mail: it needs
+  20,000 messages in the Inbox. It passed with them.
+
+### Notes
+
+- **Not tried:** a real sleep of the PC, Yahoo or iCloud as the place Sync keeps its file in, and three real computers.
+- **After a lost line the app does not look at what it has missed.** The watcher (`sync/idle.rs`) selects the Inbox and
+  waits, and compares nothing, so what came during an outage, or between a pass and the wait, is seen at the next
+  change or by the five-minute pass. Older than this work. A run is not misled by it, it reads the server. Left for
+  the user to decide, so that what was tried is what is installed.

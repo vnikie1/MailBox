@@ -64,6 +64,16 @@ pub fn hwnd_of(window: &WebviewWindow) -> Result<HWND, Box<dyn std::error::Error
     Ok(HWND(raw.0.cast::<c_void>()))
 }
 
+/// Shows the window minimised, and leaves whatever has the keyboard alone. For the test copy.
+pub fn show_out_of_the_way(window: &WebviewWindow) {
+    use windows::Win32::UI::WindowsAndMessaging::{ShowWindow, SW_SHOWMINNOACTIVE};
+
+    if let Ok(hwnd) = hwnd_of(window) {
+        // SAFETY: a window of this process, which is still being set up.
+        let _ = unsafe { ShowWindow(hwnd, SW_SHOWMINNOACTIVE) };
+    }
+}
+
 /// Attach the platform layer to a freshly created window, before it is shown.
 ///
 /// ## Why this cannot fail the app

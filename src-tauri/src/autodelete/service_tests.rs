@@ -1,5 +1,4 @@
 use chrono::{TimeZone, Utc};
-use rusqlite::Transaction;
 
 use super::super::schedule::HOUR;
 use super::super::store::{add_sender, set_enabled, set_times, Times};
@@ -81,11 +80,12 @@ fn another_computer_counts_while_sync_is_on_and_it_clears_this_account() {
     assert_eq!((known.me.as_str(), known.exchanged), ("pc", Some(3)));
     assert_eq!(known.others, ["mac"]);
     assert_eq!(known.names, ["Studio"]);
+    assert!(known.has_company);
     assert_eq!(known.key, "cleaned/Me@Example.org");
     assert_eq!(known.cleaned.as_ref().map(|cleaned| cleaned.at), Some(7));
 
     let off = Known::read(&conn, None, ME).expect("read");
-    assert!(off.others.is_empty());
+    assert!(off.others.is_empty() && !off.has_company);
     assert!(off.cleaned.is_some(), "what was moved is still known");
 }
 
@@ -238,4 +238,124 @@ fn the_menu_offers_each_sender_once_and_no_domain_that_is_everybodys() {
             ("ads@example.net".into(), Some("example.net".into()), true),
         ]
     );
+}
+
+#[test]
+fn a_gap_between_two_looks_is_a_sleep_and_a_clock_put_back_is_none() {
+    assert!(!has_slept(START, START + MINUTE));
+    assert!(has_slept(START, START + 3 * MINUTE));
+    assert!(has_slept(START, START + 9 * HOUR));
+    assert!(!has_slept(START, START - HOUR));
+}
+
+fn moved(conn: &mut Connection, id: i64, subject: &str, now: i64) -> Mark {
+    let mail = Mail {
+        id,
+        subject,
+        received: now / 1_000 - 60,
+        ..Mail::default()
+    };
+    let entry = store::Entry {
+        message_id: Some(format!("m{id}@example.com")),
+        from_name: None,
+        from: mail.from.into(),
+        subject: subject.into(),
+        received_at: mail.received,
+        mailbox: "INBOX".into(),
+        uid: 5,
+        uid_validity: Some(77),
+    };
+    let mark = entry.mark();
+    write(conn, |tx| {
+        let numbers = store::note(tx, 1, now, &[entry])?;
+        store::became(tx, &numbers, store::State::Moved)
+    });
+    mark
+}
+
+fn told(conn: &mut Connection) -> bool {
+    let tx = conn.transaction().expect("begin");
+    let among = among(None).expect("Sync is on");
+    let told = tell(&tx, among, 1, |settings, standing, own| {
+        standing.untold(settings.enabled, own, settings.times.hours)
+    })
+    .expect("tell");
+    tx.commit().expect("commit");
+    told
+}
+
+fn cleaned(conn: &Connection) -> Option<Cleaned> {
+    Known::read(conn, among(None).as_ref(), ME)
+        .expect("read")
+        .cleaned
+}
+
+/// Auto-Delete is off here, and was asked for a run. That word was lost: another has written the
+/// item without having heard it.
+#[test]
+fn where_it_is_off_what_was_moved_is_told_until_it_is_there() {
+    let mut conn = store();
+    let now = millis();
+    write(&mut conn, |tx| add_sender(tx, 1, "example.com").map(|_| ()));
+    let mine = moved(&mut conn, 1, "Offer", now);
+    assert!(!told(&mut conn), "there is nobody to tell");
+
+    say(
+        &mut conn,
+        "device/mac",
+        json!({ "name": "Studio", "cleans": [ME] }),
+    );
+    assert!(told(&mut conn));
+    assert_eq!(cleaned(&conn).expect("said").at, 0);
+    assert!(!told(&mut conn), "it is there");
+
+    say(
+        &mut conn,
+        &format!("cleaned/{ME}"),
+        json!({ "at": now, "device": "mac", "moved": [] }),
+    );
+    assert!(told(&mut conn));
+    let said = cleaned(&conn).expect("said");
+    assert_eq!((said.at, said.device.as_str()), (now, "mac"));
+    assert_eq!(said.moved, [mine]);
+}
+
+/// The other's word came while mail was being moved here.
+#[test]
+fn what_was_heard_during_a_run_is_not_written_over() {
+    let mut conn = store();
+    let now = millis();
+    on(&mut conn, now - 30 * HOUR);
+    say(
+        &mut conn,
+        "device/mac",
+        json!({ "name": "Studio", "cleans": [] }),
+    );
+    let mine = moved(&mut conn, 1, "Mine", now);
+    write(&mut conn, |tx| store::ran(tx, 1, now, 1, 0));
+
+    let theirs = Mark::of(
+        Some("theirs"),
+        "news@example.com",
+        "Theirs",
+        now / 1_000 - 30,
+    );
+    let mut item = Cleaned {
+        at: now - HOUR,
+        device: "pc".into(),
+        moved: vec![theirs.clone()],
+    };
+    say(&mut conn, &format!("cleaned/{ME}"), item.write());
+
+    write(&mut conn, |tx| {
+        let among = among(None).expect("Sync is on");
+        let said = tell(tx, among, 1, move |settings, standing, own| {
+            standing.told_of_a_run(settings.enabled, now, 1, own, Some(24), None)
+        })?;
+        assert!(said);
+        Ok(())
+    });
+    item.at = now;
+    item.moved = vec![theirs, mine];
+    assert_eq!(cleaned(&conn), Some(item));
 }

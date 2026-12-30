@@ -74,7 +74,7 @@ pub fn restore(
         theirs.insert(name.clone(), item);
     }
 
-    join(tx, me, now, &theirs, Side::Theirs)
+    join(tx, me, now, &[theirs], Side::Theirs)
 }
 
 #[cfg(test)]

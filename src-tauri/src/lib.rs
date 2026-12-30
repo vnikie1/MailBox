@@ -7,6 +7,7 @@
 pub mod accounts;
 pub mod autodelete;
 pub mod carry;
+pub mod clock;
 pub mod db;
 pub mod diagnostics;
 pub mod identity;
@@ -365,7 +366,7 @@ pub fn run() {
                 );
                 platform::power::on_waking(move || {
                     woken.0.woken();
-                    woken.1.look();
+                    woken.1.woken();
                 });
                 app.manage(auto);
                 app.manage(carrier);
@@ -447,7 +448,12 @@ pub fn run() {
             // The window is created hidden so the DWM backdrop and the theme attribute
             // are both in place before the first frame. Showing it here is what stops
             // the white flash on launch that docs/02 §8 rules out.
-            main.show()?;
+            if cfg!(feature = "test-copy") {
+                // Opened hundreds of times by a script, under the hands of whoever uses the computer.
+                platform::show_out_of_the_way(&main);
+            } else {
+                main.show()?;
+            }
 
             tracing::info!(
                 elapsed_ms = started.elapsed().as_millis() as u64,

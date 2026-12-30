@@ -12,6 +12,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use rusqlite::{params, Connection, Transaction};
 use serde_json::Value;
 
+use crate::autodelete::{store::Times, turns};
 use crate::db::DbError;
 
 use super::here::{put, Computer, Here, Known, Missing, Placed, Touched};
@@ -68,12 +69,16 @@ pub fn changed_at(now: i64, last_look: Option<i64>) -> i64 {
     last_look.map_or(now, |last| now.min(last.saturating_add(TICK)))
 }
 
-/// Notices, takes in, puts in place. `now` is in milliseconds.
+/// The time of a `cleaned` item in which only the list of what was moved has grown: right after the
+/// one it replaces, so that it never overrules a later run.
+pub const ONLY_MORE: i64 = 1;
+
+/// Notices, takes in, puts in place. `now` is in milliseconds, and `heard` is what each copy says.
 pub fn look(
     tx: &Transaction<'_>,
     me: &Computer,
     now: i64,
-    heard: &Items,
+    heard: &[Items],
 ) -> Result<Looked, DbError> {
     look_since(tx, me, now, None, heard)
 }
@@ -84,14 +89,19 @@ pub fn look_since(
     me: &Computer,
     now: i64,
     last_look: Option<i64>,
-    heard: &Items,
+    heard: &[Items],
 ) -> Result<Looked, DbError> {
     let before = load(tx)?;
     let mut rows = before.clone();
 
     let here = Here::read(tx, &known(&rows), me)?;
     let changed_here = notice(&mut rows, &here, me, changed_at(now, last_look));
-    let changed = take_in(&mut rows, heard);
+    let mut lost = Lost::default();
+    let mut changed = BTreeSet::new();
+    for copy in heard {
+        changed.extend(take_in(&mut rows, copy, &mut lost));
+    }
+    lost.put_back(&mut rows, me, now);
 
     let looked = settle(tx, me, now, &before, rows, &changed)?;
     Ok(Looked {
@@ -212,14 +222,70 @@ pub(super) fn notice(rows: &mut Rows, here: &Here, me: &Computer, now: i64) -> b
     changed
 }
 
+/// The `cleaned` items that were not right, for the one part of them that is right all the same. See
+/// `turns::with_what_others_moved`.
+#[derive(Debug, Default)]
+pub(super) struct Lost(BTreeMap<String, Vec<Value>>);
+
+impl Lost {
+    /// Of two items under the same key, the one that gave way.
+    pub(super) fn gave_way(&mut self, name: &str, item: &Item) {
+        if !name.starts_with("cleaned/") {
+            return;
+        }
+        if let Some(value) = &item.value {
+            self.0
+                .entry(name.to_string())
+                .or_default()
+                .push(value.clone());
+        }
+    }
+
+    /// Once everything was heard, so that what is added goes along with the same exchange.
+    pub(super) fn put_back(self, rows: &mut Rows, me: &Computer, now: i64) {
+        for (name, others) in self.0 {
+            let hours = hours_of(rows, name.trim_start_matches("cleaned/"));
+            let Some(row) = rows.get_mut(&name) else {
+                continue;
+            };
+            let Some(right) = &row.item.value else {
+                continue;
+            };
+            if let Some(value) = turns::with_what_others_moved(right, &others, hours, now) {
+                let value = over(Some(right), &value);
+                row.item = Item::stamped(Some(value), ONLY_MORE, &me.id, Some(&row.item));
+            }
+        }
+    }
+}
+
+/// How old mail may be that is cleared, by the settings and not by an account: there may be none for
+/// this address here. Where nobody has set it, it is as the app comes.
+fn hours_of(rows: &Rows, address: &str) -> Option<i64> {
+    rows.iter()
+        .find(|(name, _)| {
+            name.strip_prefix("autodelete/")
+                .is_some_and(|other| other.eq_ignore_ascii_case(address))
+        })
+        .and_then(|(_, row)| Times::read(row.item.value.as_ref()?))
+        .unwrap_or_default()
+        .hours
+}
+
 /// Takes in what is right of what was heard, and says which items that was.
-fn take_in(rows: &mut Rows, heard: &Items) -> BTreeSet<String> {
+fn take_in(rows: &mut Rows, heard: &Items, lost: &mut Lost) -> BTreeSet<String> {
     let mut changed = BTreeSet::new();
 
     for (name, theirs) in heard {
         match rows.get_mut(name) {
-            Some(row) if !row.item.gives_way_to(theirs) => continue,
-            Some(row) => row.item = theirs.clone(),
+            Some(row) if !row.item.gives_way_to(theirs) => {
+                lost.gave_way(name, theirs);
+                continue;
+            }
+            Some(row) => {
+                lost.gave_way(name, &row.item);
+                row.item = theirs.clone();
+            }
             None => {
                 rows.insert(name.clone(), Row::heard(theirs.clone()));
             }
@@ -356,16 +422,20 @@ pub fn delete(tx: &Transaction<'_>, me: &Computer, now: i64, key: &Key) -> Resul
 
 /// Writes down an item that is not a setting, and that the look at the settings passes over. It goes
 /// to the others with the next exchange. What a newer version has added to it stays.
+///
+/// `time` is when what it tells of has happened, and **not now**: told late, after a crash or a night
+/// without a network, it would overrule what others have said since. It is stamped after the item it
+/// replaces in any case.
 pub fn say(
     tx: &Transaction<'_>,
     me: &Computer,
-    now: i64,
+    time: i64,
     name: &str,
     value: Value,
 ) -> Result<(), DbError> {
     let old = load(tx)?.remove(name).map(|row| row.item);
     let value = over(old.as_ref().and_then(|item| item.value.as_ref()), &value);
-    let row = Row::heard(Item::stamped(Some(value), now, &me.id, old.as_ref()));
+    let row = Row::heard(Item::stamped(Some(value), time, &me.id, old.as_ref()));
     save(tx, name, &row)
 }
 

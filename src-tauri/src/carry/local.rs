@@ -1,7 +1,5 @@
 //! This computer's side of the exchange: its store, who it is, and where its codes are kept.
 
-use std::time::{SystemTime, UNIX_EPOCH};
-
 use rusqlite::Connection;
 
 use crate::accounts::credentials::{self, Kind};
@@ -73,7 +71,7 @@ impl Local {
         self.db
             .write(move |tx| {
                 let last = if after_a_gap { last_look(tx)? } else { None };
-                let looked = ledger::look_since(tx, &me, now, last, &Items::new())?;
+                let looked = ledger::look_since(tx, &me, now, last, &[])?;
                 set_setting(tx, LOOKED, &now.to_string())?;
                 Ok(looked)
             })
@@ -111,21 +109,17 @@ impl Home for Local {
     }
 
     fn now(&self) -> i64 {
-        SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .ok()
-            .and_then(|since| i64::try_from(since.as_millis()).ok())
-            .unwrap_or(0)
+        crate::clock::millis()
     }
 
-    async fn look(&mut self, heard: Items) -> Result<Looked, DbError> {
+    async fn look(&mut self, heard: Vec<Items>) -> Result<Looked, DbError> {
         let (me, now) = (self.me.clone(), self.now());
         self.db
             .write(move |tx| ledger::look(tx, &me, now, &heard))
             .await
     }
 
-    async fn join(&mut self, theirs: Items, side: Side) -> Result<Looked, DbError> {
+    async fn join(&mut self, theirs: Vec<Items>, side: Side) -> Result<Looked, DbError> {
         let (me, now) = (self.me.clone(), self.now());
         self.db
             .write(move |tx| join::join(tx, &me, now, &theirs, side))

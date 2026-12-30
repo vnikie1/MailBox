@@ -19,6 +19,7 @@ fn standing<'a>(others: &'a [String], cleaned: Option<&'a Cleaned>, now: i64) ->
     Standing {
         me: ME,
         others,
+        has_company: !others.is_empty(),
         cleaned,
         own_last: None,
         switched_on: 0,
@@ -104,6 +105,138 @@ fn alone_there_are_no_turns_and_nothing_to_say() {
         None
     );
     assert_eq!(alone.last_run(), Some(NOON - HOUR));
+}
+
+#[test]
+fn the_only_one_tells_what_it_moved_where_there_is_another_computer() {
+    let own = [mark(Some("own"), "a", NOON / 1_000 - 60)];
+    let day = Some(24);
+    let soon = Some(NOON + HOUR);
+    let told = |company: bool| {
+        Standing {
+            has_company: company,
+            own_last: Some(NOON - HOUR),
+            ..standing(&[], None, NOON)
+        }
+        .told_of_a_run(true, NOON, 1, &own, day, soon)
+    };
+
+    // Somebody may ask the other for a run, and it has to know what was moved here.
+    let (said, time) = told(true).expect("told");
+    assert_eq!(
+        (said.at, said.device.as_str(), time),
+        (NOON, ME, Some(NOON))
+    );
+    assert_eq!(said.moved.len(), 1);
+    assert_eq!(told(false), None, "there is nobody to tell");
+
+    // One that moved nothing says nothing, however long ago the last word was.
+    let old = cleaned(NOON - 100 * HOUR, ME);
+    let here = Standing {
+        has_company: true,
+        own_last: Some(NOON - HOUR),
+        ..standing(&[], Some(&old), NOON)
+    };
+    assert_eq!(here.told_of_a_run(true, NOON, 0, &[], day, soon), None);
+    assert_eq!(here.untold(true, &[], day), None);
+    assert_eq!(here.turn(NOON), Turn::Mine);
+}
+
+#[test]
+fn what_was_moved_and_not_told_is_told_later() {
+    let own = [mark(Some("own"), "a", NOON / 1_000 - 60)];
+    let day = Some(24);
+    let others = ["mac".to_string()];
+    let theirs = cleaned(NOON - HOUR / 2, "mac");
+
+    // Where it is on and where it is off, and what the item says of when stays.
+    for enabled in [true, false] {
+        let here = standing(&others, Some(&theirs), NOON);
+        let (said, time) = here.untold(enabled, &own, day).expect("told");
+        assert_eq!(
+            (said.at, said.device.as_str(), time),
+            (theirs.at, "mac", None)
+        );
+        assert_eq!(said.moved, own);
+        let heard = standing(&others, Some(&said), NOON);
+        assert_eq!(heard.untold(enabled, &own, day), None, "once is enough");
+    }
+
+    // From before there was another computer, which does not clear this account by itself.
+    let before = |enabled: bool, own: &[Mark]| {
+        Standing {
+            has_company: true,
+            own_last: Some(NOON - HOUR),
+            ..standing(&[], None, NOON)
+        }
+        .untold(enabled, own, day)
+        .map(|(said, time)| (said.at, said.moved.len(), time))
+    };
+    assert_eq!(
+        before(true, &own),
+        Some((NOON - HOUR, 1, Some(NOON - HOUR)))
+    );
+    assert_eq!(before(false, &own), Some((0, 1, None)));
+    assert_eq!(before(true, &[]), None);
+    assert_eq!(before(false, &[]), None);
+}
+
+#[test]
+fn a_run_another_has_made_since_is_right_about_when() {
+    let others = ["mac".to_string()];
+    let own = [mark(Some("own"), "a", NOON / 1_000 - 60)];
+    let since = cleaned(NOON + MINUTE, "mac");
+    let here = standing(&others, Some(&since), NOON + 2 * MINUTE);
+
+    let (said, time) = here
+        .told_of_a_run(true, NOON, 1, &own, Some(24), None)
+        .expect("told");
+    assert_eq!(
+        (said.at, said.device.as_str(), time),
+        (since.at, "mac", None)
+    );
+    assert_eq!(said.moved, own);
+}
+
+#[test]
+fn of_two_items_the_later_is_right_about_when_and_both_about_what_was_moved() {
+    let now = NOON / 1_000;
+    let day = 24 * 3_600;
+    let with = |at: i64, moved: Vec<Mark>| {
+        Cleaned {
+            moved,
+            ..cleaned(at, "mac")
+        }
+        .write()
+    };
+    let (a, b) = (mark(Some("a"), "x", now - 60), mark(None, "y", now - 90));
+    let old = mark(Some("old"), "z", now - day - 7_200);
+    let right = with(NOON - HOUR / 2, vec![a.clone()]);
+    let wrong = with(NOON - 5 * HOUR, vec![a.clone(), b.clone(), old.clone()]);
+
+    let both =
+        with_what_others_moved(&right, std::slice::from_ref(&wrong), Some(24), NOON).expect("more");
+    let read = Cleaned::read(&both).expect("an item");
+    assert_eq!(read.at, NOON - HOUR / 2);
+    // Not the one that is too old for any run, or it would come back whenever it was left out.
+    assert_eq!(read.moved, [a.clone(), b.clone()]);
+
+    // And that is all there is to say.
+    let again = [right.clone(), wrong.clone(), both.clone()];
+    assert_eq!(with_what_others_moved(&both, &again, Some(24), NOON), None);
+    assert_eq!(with_what_others_moved(&right, &[], Some(24), NOON), None);
+    assert_eq!(
+        with_what_others_moved(&right, &[json!(5)], Some(24), NOON),
+        None
+    );
+    assert_eq!(
+        with_what_others_moved(&json!(5), std::slice::from_ref(&wrong), Some(24), NOON),
+        None
+    );
+
+    // With mail of any age it is one of the newest thousand.
+    let any = with_what_others_moved(&right, &[wrong], None, NOON).expect("more");
+    assert_eq!(Cleaned::read(&any).expect("an item").moved, [a, b, old]);
 }
 
 #[test]
@@ -373,6 +506,7 @@ fn over_days_with_computers_that_come_and_go_it_is_done_and_done_once() {
                             let standing = Standing {
                                 me: computer.id,
                                 others: &others,
+                                has_company: true,
                                 cleaned: known,
                                 own_last,
                                 switched_on: start,
@@ -401,6 +535,7 @@ fn over_days_with_computers_that_come_and_go_it_is_done_and_done_once() {
                         let standing = Standing {
                             me: computer.id,
                             others: &others,
+                            has_company: true,
                             cleaned: computer.known.as_ref(),
                             own_last: None,
                             switched_on: start,

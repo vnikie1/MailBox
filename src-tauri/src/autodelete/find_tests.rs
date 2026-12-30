@@ -366,3 +366,17 @@ fn a_lost_answer_is_settled_by_whether_the_message_is_still_there() {
     assert_eq!(states, ["moved", "refused", "moved"]);
     assert_eq!(found(&conn, None), [(2, None), (3, Some(Stays::TakenBack))]);
 }
+
+#[test]
+fn an_account_without_a_bin_has_none_and_no_other_mailbox_is_taken_for_it() {
+    let conn = store();
+    assert_eq!(
+        bin(&conn, 1).expect("read").map(|bin| bin.mailbox_id),
+        Some(BIN)
+    );
+
+    // "Old/Deleted Items" is still there, and has only the name.
+    conn.execute("UPDATE mailbox SET role = NULL WHERE id = ?1", [BIN])
+        .expect("no bin");
+    assert_eq!(bin(&conn, 1).expect("read"), None);
+}

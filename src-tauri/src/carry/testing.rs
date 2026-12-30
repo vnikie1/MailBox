@@ -35,15 +35,24 @@ impl Pc {
     }
 
     pub fn look(&mut self, now: i64, heard: &Items) -> Looked {
+        self.look_at(now, std::slice::from_ref(heard))
+    }
+
+    /// With more than one copy there.
+    pub fn look_at(&mut self, now: i64, copies: &[Items]) -> Looked {
         let tx = self.conn.transaction().expect("begin");
-        let looked = look(&tx, &self.me, now, heard).expect("look");
+        let looked = look(&tx, &self.me, now, copies).expect("look");
         tx.commit().expect("commit");
         looked
     }
 
     pub fn join(&mut self, now: i64, theirs: &Items, side: Side) -> Looked {
+        self.join_at(now, std::slice::from_ref(theirs), side)
+    }
+
+    pub fn join_at(&mut self, now: i64, copies: &[Items], side: Side) -> Looked {
         let tx = self.conn.transaction().expect("begin");
-        let joined = join(&tx, &self.me, now, theirs, side).expect("join");
+        let joined = join(&tx, &self.me, now, copies, side).expect("join");
         tx.commit().expect("commit");
         joined
     }

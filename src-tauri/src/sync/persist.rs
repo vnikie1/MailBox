@@ -105,6 +105,10 @@ pub fn write_batch_as(
         // Adopted rather than inserted alongside. Inserting would leave two rows for one
         // message — the placeholder is invisible to `remove_missing`, which ignores `uid <= 0`
         // — and would also break undo, which holds the row id of the message it has to put back.
+        //
+        // Not every message has a `Message-ID`. One without was inserted alongside, so a message
+        // without one was in the list twice after every move and every deletion, for good. It is
+        // known by what the server cannot have changed: who sent it, when, its subject and its size.
         let adopted: Option<i64> = match envelope
             .message_id
             .as_deref()
@@ -113,10 +117,35 @@ pub fn write_batch_as(
         {
             Some(message_id) if existing.is_none() => tx
                 .query_row(
+                    // The same mail can come twice, straight and through a list, with one
+                    // `Message-ID` and not quite the same in size: each takes its own number.
                     "SELECT id FROM message
                       WHERE mailbox_id = ?1 AND uid <= 0 AND message_id = ?2
+                      ORDER BY size = ?3 AND date_sent = ?4 DESC, id
                       LIMIT 1",
-                    params![mailbox_id, message_id],
+                    params![
+                        mailbox_id,
+                        message_id,
+                        i64::from(message.size),
+                        envelope.date_sent
+                    ],
+                    |row| row.get(0),
+                )
+                .ok(),
+            None if existing.is_none() => tx
+                .query_row(
+                    "SELECT id FROM message
+                      WHERE mailbox_id = ?1 AND uid <= 0
+                        AND (message_id IS NULL OR TRIM(message_id) = '')
+                        AND from_addr IS ?2 AND subject IS ?3 AND date_sent = ?4 AND size = ?5
+                      LIMIT 1",
+                    params![
+                        mailbox_id,
+                        envelope.from_addr(),
+                        envelope.subject,
+                        envelope.date_sent,
+                        i64::from(message.size),
+                    ],
                     |row| row.get(0),
                 )
                 .ok(),
@@ -1056,6 +1085,94 @@ mod tests {
         tx.execute("DELETE FROM pending_op", []).expect("sent");
         let written = write_batch(&tx, 1, 1, &[fetched(4, "<d@x>", "four")]).expect("write");
         assert_eq!(written.inserted, 1);
+    }
+
+    /// Seen in the trial of Auto-Delete with two real apps: every message without a `Message-ID` was in
+    /// the Bin twice on the computer that had moved it.
+    #[test]
+    fn a_message_without_an_id_comes_back_as_itself_after_a_move() {
+        let mut conn = store();
+        conn.execute(
+            "INSERT INTO mailbox (id, account_id, remote_path, display_name, role)
+             VALUES (2, 1, 'Trash', 'Trash', 'trash')",
+            [],
+        )
+        .expect("bin");
+        let tx = conn.transaction().expect("tx");
+
+        let without = |uid: u32, subject: &str, date_sent: i64| {
+            let mut message = fetched(uid, "", subject);
+            message.envelope.message_id = None;
+            message.envelope.date_sent = date_sent;
+            message
+        };
+        // Two that are the same in everything, as a mailing gone wrong sends them.
+        let three = [
+            without(1, "Offer", 500),
+            without(2, "Offer", 500),
+            without(3, "Another", 500),
+        ];
+        write_batch(&tx, 1, 1, &three).expect("write");
+        tx.execute(
+            "UPDATE message SET mailbox_id = 2, origin_mailbox_id = 1, origin_uid = uid, uid = -id",
+            [],
+        )
+        .expect("moved here");
+
+        // The Bin is read, which has one more that was never here.
+        let bin = [
+            without(11, "Offer", 500),
+            without(12, "Offer", 500),
+            without(13, "Another", 500),
+            without(14, "Offer", 501),
+        ];
+        let written = write_batch(&tx, 1, 2, &bin).expect("write");
+        assert_eq!((written.inserted, written.updated), (1, 3));
+
+        let left: Vec<(i64, i64)> = tx
+            .prepare("SELECT mailbox_id, uid FROM message ORDER BY uid")
+            .expect("prepare")
+            .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))
+            .expect("query")
+            .collect::<rusqlite::Result<_>>()
+            .expect("rows");
+        assert_eq!(left, [(2, 11), (2, 12), (2, 13), (2, 14)]);
+    }
+
+    /// One mail that came twice, straight and through a list: one `Message-ID`, two messages.
+    #[test]
+    fn of_two_with_one_id_each_takes_its_own_number() {
+        let mut conn = store();
+        conn.execute(
+            "INSERT INTO mailbox (id, account_id, remote_path, display_name, role)
+             VALUES (2, 1, 'Trash', 'Trash', 'trash')",
+            [],
+        )
+        .expect("bin");
+        let tx = conn.transaction().expect("tx");
+        let sized = |uid: u32, size: u32| {
+            let mut message = fetched(uid, "<same@x>", "Offer");
+            message.envelope.date_sent = 500;
+            message.size = size;
+            message
+        };
+        write_batch(&tx, 1, 1, &[sized(1, 1000), sized(2, 1200)]).expect("write");
+        tx.execute(
+            "UPDATE message SET mailbox_id = 2, origin_mailbox_id = 1, origin_uid = uid, uid = -id",
+            [],
+        )
+        .expect("moved here");
+
+        // Only the first is still in the Bin when it is read.
+        write_batch(&tx, 1, 2, &[sized(12, 1000)]).expect("write");
+        let numbered: Vec<i64> = tx
+            .prepare("SELECT size FROM message WHERE uid = 12")
+            .expect("prepare")
+            .query_map([], |row| row.get(0))
+            .expect("query")
+            .collect::<rusqlite::Result<_>>()
+            .expect("rows");
+        assert_eq!(numbered, [1000]);
     }
 
     /// The same, for a move back that can only name the message by its `Message-ID` — Undo after

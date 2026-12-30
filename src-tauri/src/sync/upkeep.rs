@@ -50,10 +50,7 @@ pub struct Ticked {
 }
 
 fn now() -> i64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|elapsed| elapsed.as_secs() as i64)
-        .unwrap_or(0)
+    crate::clock::millis().div_euclid(1_000)
 }
 
 /// One pass. Safe to call at any interval, including twice in a row.
@@ -213,7 +210,7 @@ pub async fn run(db: Db, events: Arc<dyn Events>) {
     let mut count: u64 = 0;
 
     loop {
-        tokio::time::sleep(INTERVAL).await;
+        tokio::time::sleep(crate::clock::real(INTERVAL)).await;
         count = count.wrapping_add(1);
 
         match tick(&db, count).await {

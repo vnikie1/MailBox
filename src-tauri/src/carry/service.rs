@@ -14,12 +14,13 @@ use ts_rs::TS;
 
 use rusqlite::{params, Connection, OptionalExtension};
 
+use crate::clock;
 use crate::db::{Db, DbError};
 use crate::sync::events::Events;
 
 use super::exchange::{self, Codes, Home, Keys, Leaving, Trouble};
 use super::here::{set_setting, setting, Computer, Touched, DISPLAY};
-use super::items::{Items, Key};
+use super::items::Key;
 use super::join::{Difference, Side};
 use super::ledger;
 use super::local::{stop_looking, Local};
@@ -195,7 +196,7 @@ impl Carrier {
             after_a_gap = tokio::select! {
                 biased;
                 () = self.woken.notified() => true,
-                () = tokio::time::sleep(TICK) => false,
+                () = tokio::time::sleep(clock::real(TICK)) => false,
             };
         }
     }
@@ -207,7 +208,7 @@ impl Carrier {
 
     /// Looks in the mailbox every 15 minutes, and when something was changed here.
     async fn exchange(&self) {
-        let mut next = Instant::now() + FIRST;
+        let mut next = Instant::now() + clock::real(FIRST);
         let mut failures = 0u32;
 
         loop {
@@ -222,18 +223,18 @@ impl Carrier {
                 continue;
             }
             if !self.is_on().await {
-                next = Instant::now() + TICK;
+                next = Instant::now() + clock::real(TICK);
                 continue;
             }
 
             match self.sync_now().await {
                 Ok(()) => {
                     failures = 0;
-                    next = Instant::now() + EVERY;
+                    next = Instant::now() + clock::real(EVERY);
                 }
                 Err(_) => {
                     failures = failures.saturating_add(1);
-                    next = Instant::now() + wait_after(failures);
+                    next = Instant::now() + clock::real(wait_after(failures));
                 }
             }
         }
@@ -322,7 +323,7 @@ impl Carrier {
                 self.db
                     .write(move |tx| {
                         set_setting(tx, KEPT_IN, &account.to_string())?;
-                        set_setting(tx, LAST, &chrono::Utc::now().timestamp_millis().to_string())
+                        set_setting(tx, LAST, &clock::millis().to_string())
                     })
                     .await?;
             }
@@ -522,7 +523,7 @@ impl Carrier {
     pub async fn backup(&self, password: Password) -> Result<Vec<u8>, Trouble> {
         let _busy = self.keys.lock().await;
         let mut home = Local::open(&self.db).await?;
-        let items = home.look(Items::new()).await?.items;
+        let items = home.look(Vec::new()).await?.items;
 
         // Off the runtime, because making a key takes a good part of a second.
         let bytes = tokio::task::spawn_blocking(move || backup::write(&items, &password))

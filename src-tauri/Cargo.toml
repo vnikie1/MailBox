@@ -260,6 +260,10 @@ store = []
 # `store`, and built without `self-update`, which would replace it with the released app.
 dev-app = []
 
+# Halcyon Test: started and killed by a script, never installed, with a clock that can be set to run
+# fast (src/clock.rs). Its own name, store and passwords, and never together with the two above.
+test-copy = []
+
 # The tools in src/bin/. Off by default so a release build does not produce them, and
 # therefore cannot ship them -- see the note on autobins above.
 devtools = []

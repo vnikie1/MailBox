@@ -12,6 +12,7 @@ pub mod idle;
 pub mod mailboxes;
 pub mod ops;
 pub mod outbox;
+pub(crate) mod parked;
 pub mod persist;
 pub mod repair;
 pub mod sender;

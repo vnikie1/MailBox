@@ -30,6 +30,7 @@ use super::bodies;
 use super::fetch::{self, BACKFILL_BATCH, FIRST_PAGE};
 use super::mailboxes;
 use super::ops;
+use super::parked;
 use super::persist;
 use super::session::{self, Caps, Credential, ImapSession, SyncError};
 
@@ -944,7 +945,8 @@ async fn run_once(app: &dyn Events, db: &Db, account_id: i64) -> Result<(), Sync
     Ok(())
 }
 
-/// Syncs one mailbox: newest page, then backfill if this is the Inbox.
+/// Syncs one mailbox: reads it, and then settles what was moved into it here and is still without a
+/// number. See [`parked`].
 #[allow(clippy::too_many_arguments)]
 async fn sync_mailbox(
     app: &dyn Events,
@@ -955,6 +957,44 @@ async fn sync_mailbox(
     mailbox_id: i64,
     path: &str,
     backfill: bool,
+) -> Result<usize, SyncError> {
+    let told = parked::told(db, account_id, mailbox_id, path).await?;
+    let inserted = read_mailbox(
+        app,
+        db,
+        session,
+        caps,
+        account_id,
+        mailbox_id,
+        path,
+        backfill,
+        !told.is_empty(),
+    )
+    .await?;
+
+    if !told.is_empty() {
+        for changed in parked::settle(db, session, caps, account_id, mailbox_id, told).await? {
+            app.emit("mailbox:changed", payload(&changed));
+            app.emit("messages:added", payload(&changed));
+        }
+    }
+    Ok(inserted)
+}
+
+/// Reads one mailbox: newest page, then backfill if this is the Inbox.
+///
+/// `awaits_numbers` says that messages were moved into it here, and only reading it tells their UIDs.
+#[allow(clippy::too_many_arguments)]
+async fn read_mailbox(
+    app: &dyn Events,
+    db: &Db,
+    session: &mut ImapSession,
+    caps: Caps,
+    account_id: i64,
+    mailbox_id: i64,
+    path: &str,
+    backfill: bool,
+    awaits_numbers: bool,
 ) -> Result<usize, SyncError> {
     let stored_state = db
         .read(move |conn| Ok(StoredState::read(conn, mailbox_id)))
@@ -1126,9 +1166,11 @@ async fn sync_mailbox(
     let range = fetch::newest_range(selected.uid_next, first_page);
 
     // Arrivals the page will not reach (M5), fetched after it. The Inbox only: every other folder
-    // is held to its newest page by design. Until they are in, the last sync's `uid_next` stays
-    // recorded, so a pass interrupted part-way asks for them again instead of forgetting them.
-    let missed = if backfill {
+    // is held to its newest page by design. Or one that messages were moved into here: a run of
+    // Auto-Delete can move more than a page into the Bin. Until they are in, the last sync's
+    // `uid_next` stays recorded, so a pass interrupted part-way asks for them again instead of
+    // forgetting them.
+    let missed = if backfill || awaits_numbers {
         stored_uid_next
             .and_then(|previous| fetch::missed_range(previous, selected.uid_next, first_page))
     } else {

@@ -147,7 +147,7 @@ impl SettingsMailbox {
         };
 
         let name = format!("<{}@halcyon.invalid>", new_id());
-        let date = chrono::Utc::now().to_rfc2822();
+        let date = crate::clock::utc().to_rfc2822();
         let message = wrap_up(&self.address, &name, &date, bytes);
 
         // Read already, so that it is no unread mail in any app that shows the mailbox.

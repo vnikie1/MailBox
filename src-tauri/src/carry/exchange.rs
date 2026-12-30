@@ -93,10 +93,12 @@ pub trait Home: Send {
     fn me(&self) -> &Computer;
     /// In milliseconds since 1970.
     fn now(&self) -> i64;
-    fn look(&mut self, heard: Items) -> impl Future<Output = Result<Looked, DbError>> + Send;
+    /// Takes in what each of the copies says. One by one: of two that were written at the same
+    /// moment, the one that is not right has something to say too.
+    fn look(&mut self, heard: Vec<Items>) -> impl Future<Output = Result<Looked, DbError>> + Send;
     fn join(
         &mut self,
-        theirs: Items,
+        theirs: Vec<Items>,
         side: Side,
     ) -> impl Future<Output = Result<Looked, DbError>> + Send;
     fn compare(
@@ -280,13 +282,13 @@ impl Found {
         Ok(found)
     }
 
-    /// Everything the copies under these codes say, taken together.
-    fn heard(&self, of: impl Fn(usize) -> bool) -> Items {
-        let mut heard = Items::new();
-        for copy in self.opened.iter().filter(|copy| of(copy.code)) {
-            items::merge(&mut heard, &copy.items);
-        }
-        heard
+    /// What each copy under these codes says.
+    fn heard(&self, of: impl Fn(usize) -> bool) -> Vec<Items> {
+        self.opened
+            .iter()
+            .filter(|copy| of(copy.code))
+            .map(|copy| copy.items.clone())
+            .collect()
     }
 
     fn key_of(&self, code: usize) -> Option<Key> {
@@ -452,7 +454,7 @@ async fn begin<H: Home, P: Place>(
     codes: &Codes,
     old: &[String],
 ) -> Result<(), Trouble> {
-    let looked = home.look(Items::new()).await?;
+    let looked = home.look(Vec::new()).await?;
     let key = keys.any(&codes.current)?;
     let (copies, ours) = add(place, &key, &items::write(&looked.items)).await?;
 
@@ -485,7 +487,7 @@ pub async fn peek<H: Home, P: Place>(
         return Err(Trouble::WrongCode);
     }
 
-    let theirs = found.heard(|_| true);
+    let theirs = items::together(&found.heard(|_| true));
     if knows(&theirs, home.me()) {
         return Ok(Vec::new());
     }
@@ -523,7 +525,7 @@ pub async fn enter<H: Home, P: Place>(
     // First what is under our own code, where others may have written too.
     let theirs = found.heard(|code| code == 0);
     home.look(found.heard(|code| code != 0)).await?;
-    let looked = if knows(&theirs, home.me()) {
+    let looked = if knows(&items::together(&theirs), home.me()) {
         home.look(theirs).await?
     } else {
         home.join(theirs, side).await?
@@ -596,8 +598,9 @@ pub async fn leave<H: Home, P: Place>(
         .collect();
     let found = Found::read(place, &secrets, keys).await?;
 
-    let heard = found.heard(|_| true);
-    let mut items = home.look(heard.clone()).await?.items;
+    let copies = found.heard(|_| true);
+    let heard = items::together(&copies);
+    let mut items = home.look(copies).await?.items;
     let me = home.me().clone();
 
     // Going by what is said there, and not by all this computer knows: it may have been let into

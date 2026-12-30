@@ -23,11 +23,12 @@ fn an_account_nobody_has_touched_is_off_and_as_the_app_comes() {
         (settings.address.as_str(), settings.last_run_at),
         (ME, None)
     );
-    assert!(switched_on(&conn).expect("read").is_empty());
+    assert_eq!(all(&conn).expect("read"), [settings]);
 
     // An archive on this disk is no account for this.
     conn.execute("UPDATE account SET imap_host = NULL", [])
         .expect("local");
+    assert!(all(&conn).expect("read").is_empty());
     assert_eq!(super::settings(&conn, 1).expect("read"), None);
 }
 
@@ -44,12 +45,12 @@ fn switching_it_on_starts_from_then_and_only_when_it_was_off() {
     write(&mut conn, |tx| set_enabled(tx, 1, true, 400));
     let settings = read(&conn);
     assert_eq!((settings.switched_on_at, settings.failures), (Some(400), 0));
-    assert_eq!(switched_on(&conn).expect("read"), [settings]);
+    assert_eq!(all(&conn).expect("read"), [settings]);
 
     // An account that is not looked at for mail is not cleared either.
     conn.execute("UPDATE account SET sync_enabled = 0", [])
         .expect("off");
-    assert!(switched_on(&conn).expect("read").is_empty());
+    assert!(all(&conn).expect("read").is_empty());
 }
 
 #[test]

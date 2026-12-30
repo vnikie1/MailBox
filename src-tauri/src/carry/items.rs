@@ -120,6 +120,15 @@ pub fn merge(into: &mut Items, from: &Items) -> bool {
     changed
 }
 
+/// Everything the copies say, taken together.
+pub fn together(copies: &[Items]) -> Items {
+    let mut all = Items::new();
+    for copy in copies {
+        merge(&mut all, copy);
+    }
+    all
+}
+
 /* ---------------------------------------------------------------------------- the contents */
 
 /// Reads what a file opened to.

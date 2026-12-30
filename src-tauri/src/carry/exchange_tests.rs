@@ -5,6 +5,8 @@ use std::sync::{Arc, Mutex};
 use futures::executor::block_on;
 use proptest::prelude::*;
 
+use crate::autodelete::turns::{Cleaned, Mark, Standing};
+
 use super::super::ledger;
 use super::super::testing::{Pc, ME};
 use super::*;
@@ -118,16 +120,16 @@ impl Home for Machine {
         self.now
     }
 
-    fn look(&mut self, heard: Items) -> impl Future<Output = Result<Looked, DbError>> + Send {
-        std::future::ready(Ok(self.pc.look(self.now, &heard)))
+    fn look(&mut self, heard: Vec<Items>) -> impl Future<Output = Result<Looked, DbError>> + Send {
+        std::future::ready(Ok(self.pc.look_at(self.now, &heard)))
     }
 
     fn join(
         &mut self,
-        theirs: Items,
+        theirs: Vec<Items>,
         side: Side,
     ) -> impl Future<Output = Result<Looked, DbError>> + Send {
-        std::future::ready(Ok(self.pc.join(self.now, &theirs, side)))
+        std::future::ready(Ok(self.pc.join_at(self.now, &theirs, side)))
     }
 
     fn compare(
@@ -261,6 +263,37 @@ impl User {
         ))
     }
 
+    /// Auto-Delete has moved a message here, and says so as the app does. Where it is off somebody
+    /// has asked for the run.
+    fn moved(&mut self, message: usize, enabled: bool) {
+        let me = self.machine.pc.me.clone();
+        let now = self.machine.now;
+        let mark = Mark::of(Some(&format!("m{message}")), "f", "s", now / 1_000);
+        let tx = self.machine.pc.conn.transaction().expect("begin");
+        let cleaned = cleaned(&ledger::live_items(&tx).expect("ledger"));
+
+        let said = Standing {
+            me: &me.id,
+            others: &["another".to_string()],
+            has_company: true,
+            cleaned: cleaned.as_ref(),
+            own_last: None,
+            switched_on: 0,
+            now,
+        }
+        .told_of_a_run(enabled, now, 1, &[mark], Some(24), None);
+        let (said, time) = said.expect("something to say");
+        let time = time.unwrap_or(ledger::ONLY_MORE);
+        ledger::say(&tx, &me, time, CLEANED, said.write()).expect("say");
+        tx.commit().expect("commit");
+    }
+
+    /// The messages it knows were moved, on any computer.
+    fn known_moved(&self) -> usize {
+        cleaned(&ledger::live_items(&self.machine.pc.conn).expect("ledger"))
+            .map_or(0, |cleaned| cleaned.moved.len())
+    }
+
     /// Everything it knows, for comparing with another.
     fn knows(&self) -> Items {
         ledger::load(&self.machine.pc.conn)
@@ -269,6 +302,32 @@ impl User {
             .map(|(name, row)| (name, row.item))
             .collect()
     }
+}
+
+const CLEANED: &str = "cleaned/me@example.org";
+
+fn cleaned(items: &[(String, serde_json::Value, bool)]) -> Option<Cleaned> {
+    let (_, value, _) = items.iter().find(|(name, ..)| name == CLEANED)?;
+    Cleaned::read(value)
+}
+
+/// Both look at the same moment: neither sees what the other writes.
+fn at_once(place: &Mailbox, users: &mut [User], first: usize, second: usize) {
+    let before = place.with(|shelf| shelf.copies.clone());
+    let _ = users[first].round();
+    let after_one = place.with(|shelf| std::mem::replace(&mut shelf.copies, before.clone()));
+    let _ = users[second].round();
+    place.with(|shelf| {
+        let after_two = std::mem::take(&mut shelf.copies);
+        let is_in = |copies: &[Copy], id: &str| copies.iter().any(|copy| copy.id == id);
+        // An old one that either has removed is gone, and what either has added is there.
+        let old = before
+            .iter()
+            .filter(|copy| is_in(&after_one, &copy.id) && is_in(&after_two, &copy.id));
+        let new = after_one.iter().chain(&after_two);
+        let new = new.filter(|copy| !is_in(&before, &copy.id));
+        shelf.copies = old.chain(new).cloned().collect();
+    });
 }
 
 /// Two that have Sync on in one place and know the same.
@@ -833,6 +892,8 @@ enum Deed {
     LookCutShort(usize, usize, bool),
     NewCode(usize),
     LeaveAndReturn(usize, bool),
+    Moved(usize, bool),
+    BothAtOnce(usize, usize),
 }
 
 fn any_deed() -> impl Strategy<Value = Deed> {
@@ -847,7 +908,9 @@ fn any_deed() -> impl Strategy<Value = Deed> {
         2 => (who.clone(), 0..5usize, any::<bool>())
             .prop_map(|(who, step, lost)| Deed::LookCutShort(who, step, lost)),
         1 => who.clone().prop_map(Deed::NewCode),
-        1 => (who, any::<bool>()).prop_map(|(who, ours)| Deed::LeaveAndReturn(who, ours)),
+        1 => (who.clone(), any::<bool>()).prop_map(|(who, ours)| Deed::LeaveAndReturn(who, ours)),
+        4 => (who.clone(), any::<bool>()).prop_map(|(who, on)| Deed::Moved(who, on)),
+        2 => (who, 1..3usize).prop_map(|(who, next)| Deed::BothAtOnce(who, (who + next) % 3)),
     ]
 }
 
@@ -897,8 +960,14 @@ proptest! {
             user.enter(&code, Side::Theirs).expect("in");
         }
 
+        let mut moved = 0;
         for deed in deeds {
             match deed {
+                Deed::Moved(who, enabled) => {
+                    moved += 1;
+                    users[who].moved(moved, enabled);
+                }
+                Deed::BothAtOnce(one, other) => at_once(&place, &mut users, one, other),
                 Deed::Flag(who, name) => users[who].set_flag(&format!("Flag {name}")),
                 Deed::Vip(who, name) => users[who].add_vip(&format!("vip{name}")),
                 Deed::NoVip(who, name) => users[who]
@@ -951,6 +1020,12 @@ proptest! {
         }
 
         prop_assert_eq!(place.count(), 1);
+        // Nothing that was moved is forgotten anywhere, or it would be moved again once the user has
+        // taken it back. And they have nothing more to tell each other.
+        for user in &mut users {
+            prop_assert_eq!(user.known_moved(), moved);
+            prop_assert!(!user.round().expect("round").wrote);
+        }
         for user in &users[1..] {
             prop_assert_eq!(user.code(), users[0].code());
             prop_assert_eq!(user.knows(), users[0].knows());

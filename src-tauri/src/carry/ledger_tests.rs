@@ -632,6 +632,17 @@ fn when_it_last_ran_goes_along_and_is_no_setting() {
         (2_000, "a")
     );
 
+    // Told late: after what it replaces, and never later than it happened.
+    let tx = pc.conn.transaction().expect("begin");
+    for (time, changed) in [(1, 2_001), (1_500, 2_002), (2_500, 2_500)] {
+        say(&tx, &me, time, key, json!({ "at": 1, "device": "a" })).expect("say");
+        assert_eq!(load(&tx).expect("load")[key].item.changed, changed);
+    }
+    say(&tx, &me, 1, "cleaned/new@example.org", json!({ "at": 0 })).expect("say");
+    let first = &load(&tx).expect("load")["cleaned/new@example.org"].item;
+    assert_eq!(first.changed, 1);
+    tx.commit().expect("commit");
+
     // Another computer has run since.
     let later = Item::stamped(
         Some(json!({ "at": 9, "device": "mac" })),
@@ -642,4 +653,121 @@ fn when_it_last_ran_goes_along_and_is_no_setting() {
     let looked = pc.look(5_000, &Items::from([(key.to_string(), later.clone())]));
     assert_eq!(looked.items[key], later);
     assert!(!looked.touched.anything());
+}
+
+fn ran(at: i64, device: &str, moved: &[(&str, i64)], changed: i64) -> Item {
+    let moved: Vec<Value> = moved
+        .iter()
+        .map(|(id, date)| json!({ "id": id, "from": "f", "subject": "s", "date": date }))
+        .collect();
+    let value = json!({ "at": at, "device": device, "moved": moved, "later": true });
+    Item::stamped(Some(value), changed, device, None)
+}
+
+fn moved(items: &Items, key: &str) -> Vec<String> {
+    let mut ids: Vec<String> = items[key].value.as_ref().expect("a value")["moved"]
+        .as_array()
+        .expect("a list")
+        .iter()
+        .map(|mark| mark["id"].as_str().expect("an id").to_string())
+        .collect();
+    ids.sort();
+    ids
+}
+
+/// Both have moved something and neither has heard the other. The one with the older word is closed
+/// then, and may never be opened again.
+#[test]
+fn what_both_moved_is_kept_when_only_one_of_the_two_items_is_right() {
+    const HOUR: i64 = 3_600_000;
+    let now = 1_000 * HOUR;
+    let date = now / 1_000 - 60;
+    let key = "cleaned/me@example.org";
+    let one = |item: Item| Items::from([(key.to_string(), item)]);
+    let old = one(ran(
+        now - HOUR,
+        "a",
+        &[("old", date), ("both", date)],
+        now - HOUR,
+    ));
+    let new = one(ran(now, "z", &[("new", date), ("both", date)], now));
+    let all = ["both", "new", "old"];
+
+    // Known here and heard, either way about, and both heard: two copies in one mailbox.
+    for (known, heard) in [
+        (vec![old.clone()], vec![new.clone()]),
+        (vec![new.clone()], vec![old.clone()]),
+        (vec![], vec![new.clone(), old.clone()]),
+        (vec![], vec![old.clone(), new.clone()]),
+    ] {
+        let mut pc = Pc::new("b");
+        pc.look_at(now, &known);
+        let said = pc.look_at(now, &heard).items;
+        assert_eq!(moved(&said, key), all);
+        let item = &said[key];
+        assert_eq!((item.changed, item.by.as_str()), (now + 1, "b"));
+        let value = item.value.as_ref().expect("a value");
+        assert_eq!(value["at"], now);
+        assert_eq!(
+            value["later"], true,
+            "what only a newer version knows stays"
+        );
+
+        // The copy that is still there, and one of the two again: nothing is written any more.
+        let heard = [said.clone(), old.clone(), new.clone()];
+        assert_eq!(pc.look_at(now + 5, &heard).items, said);
+        let mut other = Pc::new("c");
+        assert_eq!(other.look(now, &said).items[key], said[key]);
+    }
+
+    // The same when one of them joins the other, whichever side counts.
+    for side in [Side::Ours, Side::Theirs] {
+        for (known, there) in [(&old, &new), (&new, &old)] {
+            let mut pc = Pc::new("b");
+            pc.look(now, known);
+            let said = pc.join(now, there, side).items;
+            assert_eq!(moved(&said, key), all, "{side:?}");
+            assert_eq!(said[key].changed, now + 1);
+        }
+        let mut pc = Pc::new("b");
+        let said = pc.join_at(now, &[old.clone(), new.clone()], side).items;
+        assert_eq!(moved(&said, key), all, "{side:?}");
+    }
+}
+
+/// What was left out for its age does not come back from a copy that still has it, by the hours the
+/// settings say, on a computer that does not have the account.
+#[test]
+fn what_is_too_old_for_any_run_is_not_added_again() {
+    const HOUR: i64 = 3_600_000;
+    let now = 1_000 * HOUR;
+    let aged = |hours: i64| (now - hours * HOUR) / 1_000;
+    let key = "cleaned/me@example.org";
+    let entries = [("h20", aged(20)), ("h30", aged(30)), ("h70", aged(70))];
+    let old = Items::from([(key.to_string(), ran(now - HOUR, "a", &entries, now - HOUR))]);
+    let new = ran(now - HOUR / 2, "z", &[], now);
+
+    for (hours, kept) in [
+        (None, vec!["h20"]),
+        (Some(json!(48)), vec!["h20", "h30"]),
+        (Some(Value::Null), vec!["h20", "h30", "h70"]),
+    ] {
+        let mut heard = Items::from([(key.to_string(), new.clone())]);
+        if let Some(hours) = hours {
+            let value = json!({ "hours": hours, "times": [420], "every": null });
+            let set = Item::stamped(Some(value), 5, "a", None);
+            // The two apps may spell an address in two ways.
+            heard.insert("autodelete/Me@Example.org".into(), set);
+        }
+        let mut pc = Pc::new("b");
+        pc.look(now, &old);
+        assert_eq!(moved(&pc.look(now, &heard).items, key), kept);
+    }
+
+    // One that is gone altogether stays gone.
+    let mut pc = Pc::new("b");
+    pc.look(now, &old);
+    let gone = Item::stamped(None, now, "z", None);
+    let said = pc.look(now, &Items::from([(key.to_string(), gone.clone())]));
+    assert_eq!(said.items[key], gone);
 }
