@@ -12136,3 +12136,9 @@ Asked: _"yes publish the commits to github, the file is uploaded"_, after _"subm
 - The listing in Partner Center was exactly the one in this repository before it was changed.
 - Not tried: whether the app password of the reviewers' test account still works. It is the publisher's to look at.
 - Microsoft's survey was closed without an answer.
+
+## 2026-12-30 — 1.0.5 is live in the Store
+
+- Submission 7 passed certification, and the public catalogue offers 1.0.5.0 since 17:42 local time (12:12 UTC), looked at
+  for India, the United States and the United Kingdom, with the new description. About 15 minutes after it was sent.
+- The two commits after the nine are on GitHub too, and clippy passes there.

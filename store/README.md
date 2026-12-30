@@ -12,7 +12,10 @@ Partner Center: <https://partner.microsoft.com/dashboard> → **Apps and games**
 this guide was written, the sections below say what it actually asked; follow them again for
 1.0.1, which carries the fix for downloaded mail left on disk.
 
-**State on 2026-12-26: 1.0.4 is the version in the Store.** Submission 6 passed the same day; the
+**State on 2026-12-30: 1.0.5 is the version in the Store.** Submission 7 passed the same day; the public
+catalogue changed at 17:42 local time (12:12 UTC), about 15 minutes after it was sent.
+
+Before that, on 2026-12-26, 1.0.4: submission 6 passed the same day; the
 public catalogue changed at 14:04 local time (08:34 UTC), 24 minutes after it was sent.
 
 ---
@@ -73,7 +76,7 @@ three months without a submission. Submit before **25 November 2026**, or re-res
 
 | | |
 | --- | --- |
-| File | `src-tauri/target/msix/Halcyon_1.0.5.0_x64.msix` (11,315,013 bytes, built 2026-12-30 with Auto-Delete and Sync in it; **submission 7, sent for certification the same day**, see below). Before it: 1.0.4.0 (10,506,438 bytes, submission 6 on 2026-12-26, live the same day), 1.0.3.0 (10,505,384 bytes, submission 5 on 2026-11-27; passed, and installed from the Store on the publisher's PC on 2026-12-22), 1.0.2.0 (10,498,915 bytes, submission 4 on 2026-11-25, live in the Store by 2026-11-26), 1.0.1.0 and 1.0.0.0. All **unsigned**, which is what the Store wants: Microsoft signs it on ingestion |
+| File | `src-tauri/target/msix/Halcyon_1.0.5.0_x64.msix` (11,315,013 bytes, built 2026-12-30 with Auto-Delete and Sync in it; **submission 7, sent for certification and live the same day**, see below). Before it: 1.0.4.0 (10,506,438 bytes, submission 6 on 2026-12-26, live the same day), 1.0.3.0 (10,505,384 bytes, submission 5 on 2026-11-27; passed, and installed from the Store on the publisher's PC on 2026-12-22), 1.0.2.0 (10,498,915 bytes, submission 4 on 2026-11-25, live in the Store by 2026-11-26), 1.0.1.0 and 1.0.0.0. All **unsigned**, which is what the Store wants: Microsoft signs it on ingestion |
 | Built by | `powershell -ExecutionPolicy Bypass -File tools/make-msix.ps1` (updater compiled out, checked in the binary) |
 | Identity | `Unikie1.HalcyonMail` · `CN=AFB09E9D-38C1-4779-9510-AF7E1F2C78F4` · `Unikie1` · `1.0.5.0` · x64 |
 | Minimum OS | Windows 11 (10.0.22000.0) |
