@@ -523,7 +523,21 @@ pub async fn connect(
     email: &str,
     credential: &Credential,
 ) -> Result<(ImapSession, Caps), SyncError> {
-    connect_with_limit(server, email, credential, READ_LIMIT).await
+    let connected = connect_with_limit(server, email, credential, READ_LIMIT).await?;
+    // Nobody waiting for it is the usual case, and not an error.
+    let _ = ANSWERED.send(email.to_string());
+    Ok(connected)
+}
+
+/// The accounts whose server has just let somebody in.
+static ANSWERED: std::sync::LazyLock<tokio::sync::broadcast::Sender<String>> =
+    std::sync::LazyLock::new(|| tokio::sync::broadcast::channel(16).0);
+
+/// Tells of every account that is signed in to from now on, by its address. For the watcher, which
+/// waits minutes between its attempts after a longer outage: whatever else gets through first — a
+/// message opened, one moved, the shared settings — has shown that there is no reason to.
+pub(crate) fn answered() -> tokio::sync::broadcast::Receiver<String> {
+    ANSWERED.subscribe()
 }
 
 /// `connect`, for a session that will wait in IDLE. See [`IDLE_READ_LIMIT`].

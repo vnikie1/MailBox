@@ -10,6 +10,7 @@ pub mod fetch;
 pub mod folders;
 pub mod idle;
 pub mod mailboxes;
+pub(crate) mod missed;
 pub mod ops;
 pub mod outbox;
 pub(crate) mod parked;

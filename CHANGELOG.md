@@ -12021,4 +12021,56 @@ one opened first closed, both closed for a while and opened in either order.
 - **After a lost line the app does not look at what it has missed.** The watcher (`sync/idle.rs`) selects the Inbox and
   waits, and compares nothing, so what came during an outage, or between a pass and the wait, is seen at the next
   change or by the five-minute pass. Older than this work. A run is not misled by it, it reads the server. Left for
-  the user to decide, so that what was tried is what is installed.
+  the user to decide, so that what was tried is what is installed. (Closed the same day: next entry.)
+
+## 2026-12-30 — Catching up after a lost line
+
+Found by the Mac's session, which asked how the PC hears of news. The user wanted it closed.
+
+### Fixed
+
+- **What happened while the app had no line to the server stood unseen for up to five minutes.** The watcher selected
+  the Inbox and waited for notices, and a server gives none for what is over. The same for what changed between
+  a sync and the wait. It compares the Inbox with what is held of it here now, each time before it waits
+  (`sync/missed.rs`): mail that came or went starts a sync, as a notice would.
+- **Where only the server's count of changes has moved, the Inbox alone is read.** That is how a message read on the
+  phone shows. It is not a reason for a whole sync, because Gmail has one count for the whole account, seen in the
+  user's own: 45 folders, one number. Every change in any label would have started one.
+- **An Inbox that a sync cannot bring in line is tried once**, and not every ten seconds for ever.
+- **What the server said with the answer that begins the wait was not heard.** async-imap puts such notices aside, and
+  nobody looked there. Dovecot does not do it, so the test for it has a server of its own.
+- **After a longer outage the watcher waited out its five minutes with the network back.** It tries again when
+  anything else gets through to that account's server, or when the window hears from Windows that the network is
+  back, and never sooner than after ten seconds. Until now only the account's own sync would have told it, and
+  only when a sign-in had been refused.
+
+- **Auto-Delete switched on on a second computer could take the job from one that was still at it.** Rule 5 of "Taking
+  turns" has a new sentence. The only one that does it writes nothing after a run that moved nothing, and told a
+  newcomer of its last run only if that was more than an hour later than its last word. Two hourly runs in the
+  user's accounts were 59 minutes and 43 seconds apart. No wrong mail would have gone. Found by the Mac's
+  session just before the trial with the user's own accounts, and the same in both apps.
+
+### Changed
+
+- **While the server cannot be reached at all, the watcher tries every minute at the latest**, not every five. docs/03 §5
+  says 300 seconds, to spare a server in trouble; an attempt that does not find a way to it costs it
+  nothing. Every other failure keeps the 300. See `docs/PHASE-5-VERIFICATION.md`.
+
+### Verified
+
+- `tests/watcher_gate.rs`, seven tests on the test server through a relay that can be cut: caught up two seconds after
+  the line was back. Each part of the fix was taken out once. Two of them no test noticed at first, and
+  both have one now.
+- **The joint trial again, with the copy that has all of this**: nine of nine cases. Three are new, for the sentence in rule
+  5; the others are the ones that would notice a mistake in the watcher. The Mac's session waited 60 seconds for the
+  Inbox here to be right, where it had waited 330.
+- **Auto-Delete in the user's own Gmail and Yahoo, both apps, 13:15 to 16:15**, on the user's word, with the version of
+  `4c24c68` here. The Mac cleaned at 14:00 and the PC did nothing. The Mac was closed, and the PC took over 70 minutes
+  after its last run, not before. With the Mac open again the PC went on and the Mac stood by. A test mail that the
+  Mac had moved and that was taken back there stayed in the Inbox through both runs here. The switches were
+  operated through the Settings window, by accessibility, and left on, as the user had been told.
+
+### Notes
+
+- Windows telling the app that the network is back was there already (`useSync.ts`), and starts a sync. What was open
+  is every loss Windows does not see: a router without a line, a Wi-Fi that changes its access point.

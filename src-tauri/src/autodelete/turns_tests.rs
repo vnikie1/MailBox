@@ -98,7 +98,7 @@ fn alone_there_are_no_turns_and_nothing_to_say() {
     };
 
     assert_eq!(alone.turn(NOON), Turn::Mine);
-    assert!(!alone.has_to_speak_up());
+    assert!(!alone.has_to_speak_up(None));
     assert!(!alone.is_worth_saying(5, None));
     assert_eq!(
         alone.completed(&[mark(Some("a"), "x", NOON / 1_000)], Some(24)),
@@ -138,7 +138,7 @@ fn the_only_one_tells_what_it_moved_where_there_is_another_computer() {
         ..standing(&[], Some(&old), NOON)
     };
     assert_eq!(here.told_of_a_run(true, NOON, 0, &[], day, soon), None);
-    assert_eq!(here.untold(true, &[], day), None);
+    assert_eq!(here.untold(true, &[], day, None), None);
     assert_eq!(here.turn(NOON), Turn::Mine);
 }
 
@@ -152,14 +152,18 @@ fn what_was_moved_and_not_told_is_told_later() {
     // Where it is on and where it is off, and what the item says of when stays.
     for enabled in [true, false] {
         let here = standing(&others, Some(&theirs), NOON);
-        let (said, time) = here.untold(enabled, &own, day).expect("told");
+        let (said, time) = here.untold(enabled, &own, day, None).expect("told");
         assert_eq!(
             (said.at, said.device.as_str(), time),
             (theirs.at, "mac", None)
         );
         assert_eq!(said.moved, own);
         let heard = standing(&others, Some(&said), NOON);
-        assert_eq!(heard.untold(enabled, &own, day), None, "once is enough");
+        assert_eq!(
+            heard.untold(enabled, &own, day, None),
+            None,
+            "once is enough"
+        );
     }
 
     // From before there was another computer, which does not clear this account by itself.
@@ -169,7 +173,7 @@ fn what_was_moved_and_not_told_is_told_later() {
             own_last: Some(NOON - HOUR),
             ..standing(&[], None, NOON)
         }
-        .untold(enabled, own, day)
+        .untold(enabled, own, day, None)
         .map(|(said, time)| (said.at, said.moved.len(), time))
     };
     assert_eq!(
@@ -312,7 +316,7 @@ fn a_run_from_the_future_is_not_believed() {
 
     assert_eq!(standing.last_run(), Some(NOON - HOUR));
     assert_eq!(standing.holder(), None);
-    assert!(standing.has_to_speak_up());
+    assert!(standing.has_to_speak_up(Some(NOON)));
 }
 
 #[test]
@@ -323,7 +327,7 @@ fn one_that_was_alone_speaks_up_and_one_that_was_not_keeps_quiet() {
             own_last,
             ..standing(&others, item, NOON)
         }
-        .has_to_speak_up()
+        .has_to_speak_up(Some(NOON))
     };
 
     assert!(speaks(Some(NOON - HOUR), None));
@@ -336,6 +340,45 @@ fn one_that_was_alone_speaks_up_and_one_that_was_not_keeps_quiet() {
         Some(NOON - HOUR),
         Some(&cleaned(NOON - 2 * HOUR, "mac"))
     ));
+}
+
+/// It ran every hour alone, and the last of these runs moved nothing. Then it is switched on on
+/// another, which knows only of the one before. Found with the user's own accounts: 59 minutes and
+/// 43 seconds between two runs.
+#[test]
+fn one_that_has_the_job_tells_of_a_run_that_moved_nothing_before_it_seems_gone() {
+    let others = ["mac".to_string()];
+    let word = NOON - 80 * MINUTE;
+    let tells = |device: &str, ran: i64, every: i64| {
+        let item = cleaned(word, device);
+        Standing {
+            own_last: Some(ran),
+            ..standing(&others, Some(&item), NOON)
+        }
+        .untold(true, &[], Some(24), Some(ran + every * MINUTE))
+        .map(|(said, time)| (said.at, said.device, time))
+    };
+
+    let ran = word + 59 * MINUTE + 43_000;
+    assert_eq!(tells(ME, ran, 60), Some((ran, ME.to_string(), Some(ran))));
+    // It would have taken the job: this is what the other sees without the word.
+    let heard = [ME.to_string()];
+    let item = cleaned(word, ME);
+    let other = Standing {
+        me: "mac",
+        ..standing(&heard, Some(&item), NOON)
+    };
+    assert_eq!(other.turn(word + 60 * MINUTE), Turn::TakeOver);
+
+    // The word is of that run, or of a later one.
+    assert_eq!(tells(ME, word, 60), None);
+    assert_eq!(tells(ME, word - MINUTE, 60), None);
+    // Another has the job, and is right about when.
+    assert_eq!(tells("mac", ran, 60), None);
+    // Every fifteen minutes: the next run comes before anybody would wonder.
+    for later in [15, 45] {
+        assert_eq!(tells(ME, word + later * MINUTE, 15), None);
+    }
 }
 
 #[test]
@@ -617,7 +660,7 @@ fn a_time_of_nought_is_no_run() {
 
     assert_eq!(here.last_run(), Some(NOON - HOUR));
     assert_eq!(here.holder(), None);
-    assert!(here.has_to_speak_up());
+    assert!(here.has_to_speak_up(Some(NOON)));
     assert!(here.is_worth_saying(0, Some(NOON + 5 * MINUTE)));
     // Older than a run could clear, which is what it says even though 0 is long ago.
     let old = [mark(Some("old"), "y", NOON / 1_000 - 30 * 3_600)];

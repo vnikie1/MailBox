@@ -179,3 +179,13 @@ Also outstanding:
 - **`tauri dev` restarted the app mid-diagnosis** when a source file was saved, which is
   correct behaviour and briefly very confusing: a database growing by 3MB with no apparent
   cause was the running app picking up the greeting fix and syncing for real.
+
+---
+
+## Later deviation: the ceiling of the reconnect delay (2026-12-30)
+
+docs/03 §5 fixes the reconnect delay at 1s → 2 → 4 → … → 300s. The Inbox watcher keeps that for every failure but
+one: while the server cannot be reached at all (`SyncError::Unreachable`, `SyncError::Timeout`), the ceiling
+is 60s (`idle::UNREACHED_CAP`), with the same jitter. The 300s spare a server that is having a bad time; an
+attempt that never arrives costs it nothing, and with 300s new mail could wait five minutes after the network
+was back. The sync's own retries are as they were.

@@ -25,6 +25,8 @@ use super::events::{payload, Events};
 
 use super::backoff::Backoff;
 use super::engine::{credential_for, SyncEngine};
+use super::fetch;
+use super::missed::{self, Missed, There};
 use super::session::{self, SyncError};
 
 /// How long to hold one IDLE before re-issuing it.
@@ -72,6 +74,21 @@ const POLL_INTERVAL: Duration = Duration::from_secs(120);
 /// per account and returns quickly when there is nothing to do, so a pass that finds nothing
 /// costs one round trip per mailbox and no writes.
 const REFRESH_INTERVAL: Duration = Duration::from_secs(5 * 60);
+
+/// The longest wait between two attempts while the server cannot be reached at all.
+///
+/// The five minutes of docs/03 §5 are there to spare a server that is having a bad time. An attempt
+/// that finds no way to it costs it nothing, and after an evening without a network the app would
+/// have stood there for up to five minutes more with the network back. Windows does not always say
+/// that it is: not when the router lost its line and the Wi-Fi stayed.
+const UNREACHED_CAP: Duration = Duration::from_secs(60);
+
+/// How often a catching-up that fails is tried before the wait begins without it.
+///
+/// It fails with the connection as a rule, and then there is no wait to begin either. This is for
+/// the account whose sync fails while its connection holds: hearing of the next change is worth
+/// more than trying the same for ever.
+const CATCH_UP_TRIES: u32 = 3;
 
 /// What the UI is told when the server reports a change.
 #[derive(Debug, Clone, serde::Serialize)]
@@ -206,10 +223,8 @@ pub fn watch(app: Arc<dyn Events>, db: Db, engine: SyncEngine, account_id: i64) 
     tokio::spawn(async move {
         let mut backoff = Backoff::new();
 
-        // Lives across reconnects, and has to. A notification ends the connection (the sync
-        // wants the slot), so a `last_sync` scoped to one connection would be discarded every
-        // time it was set — leaving `MIN_INTERVAL` enforced on paper and never in practice.
-        let mut last_sync: Option<std::time::Instant> = None;
+        // Lives across reconnects, and has to. See `Memory`.
+        let mut memory = Memory::default();
 
         loop {
             // Whatever asked for a resume before this attempt began is answered by the attempt,
@@ -226,7 +241,7 @@ pub fn watch(app: Arc<dyn Events>, db: Db, engine: SyncEngine, account_id: i64) 
                     &engine,
                     account_id,
                     &signal,
-                    &mut last_sync,
+                    &mut memory,
                 ) => outcome,
                 _ = signal.stopped() => Ok(Stopped::Requested),
             };
@@ -272,7 +287,13 @@ pub fn watch(app: Arc<dyn Events>, db: Db, engine: SyncEngine, account_id: i64) 
                 }
 
                 Err(error) => {
-                    let delay = backoff.next_delay();
+                    let mut answered = session::answered();
+                    let delay = match error {
+                        SyncError::Unreachable { .. } | SyncError::Timeout { .. } => {
+                            backoff.next_delay_within(UNREACHED_CAP)
+                        }
+                        _ => backoff.next_delay(),
+                    };
                     tracing::debug!(
                         account_id,
                         %error,
@@ -281,7 +302,13 @@ pub fn watch(app: Arc<dyn Events>, db: Db, engine: SyncEngine, account_id: i64) 
                     );
 
                     tokio::select! {
-                        _ = tokio::time::sleep(delay) => {}
+                        _ = worth_trying(
+                            delay,
+                            MIN_INTERVAL,
+                            &mut resumed,
+                            &mut answered,
+                            &memory.email,
+                        ) => {}
                         _ = signal.stopped() => return,
                     }
                 }
@@ -301,6 +328,69 @@ async fn paused(resumed: &mut tokio::sync::watch::Receiver<()>, stop: &StopSigna
     tokio::select! {
         changed = resumed.changed() => changed.is_ok(),
         _ = stop.stopped() => false,
+    }
+}
+
+/// Waits out the time to the next attempt, or less when there is a reason to try sooner: a resume,
+/// which is also what the window asks for when Windows says the network is back, or the account's
+/// server letting somebody else in. Never less than `least`, for a server that lets everybody in
+/// but the watcher.
+async fn worth_trying(
+    delay: Duration,
+    least: Duration,
+    resumed: &mut tokio::sync::watch::Receiver<()>,
+    answered: &mut tokio::sync::broadcast::Receiver<String>,
+    email: &str,
+) {
+    use tokio::sync::broadcast::error::RecvError;
+
+    let let_in = async {
+        loop {
+            match answered.recv().await {
+                Ok(who) if who == email => return,
+                Ok(_) | Err(RecvError::Lagged(_)) => {}
+                Err(RecvError::Closed) => std::future::pending().await,
+            }
+        }
+    };
+
+    tokio::time::sleep(delay.min(least)).await;
+    tokio::select! {
+        _ = tokio::time::sleep(delay.saturating_sub(least)) => {}
+        Ok(()) = resumed.changed() => {}
+        _ = let_in => {}
+    }
+}
+
+/// What a watcher keeps from one connection to the next.
+#[derive(Default)]
+struct Memory {
+    /// A notification ends the connection (the sync wants the slot), so scoped to one connection
+    /// this would be discarded every time it was set — leaving `MIN_INTERVAL` enforced on paper
+    /// and never in practice.
+    last_sync: Option<std::time::Instant>,
+    /// The Inbox as it was when it was last caught up with. If it still looks behind after that,
+    /// it is not for want of a sync, and another would only be the first of many.
+    caught_up: Option<There>,
+    /// How often in a row catching up has failed.
+    failed: u32,
+    /// The account's address, as `session::answered` tells it.
+    email: String,
+}
+
+impl Memory {
+    /// Waits for the quiet gap after the last sync to end, and begins the next.
+    async fn begin_sync(&mut self, account_id: i64, stop: &StopSignal) -> Option<Stopped> {
+        let quiet = still_quiet(self.last_sync, std::time::Instant::now());
+        if !quiet.is_zero() {
+            tracing::debug!(account_id, ?quiet, "idle: change seen inside the quiet gap");
+            tokio::select! {
+                _ = tokio::time::sleep(quiet) => {}
+                _ = stop.stopped() => return Some(Stopped::Requested),
+            }
+        }
+        self.last_sync = Some(std::time::Instant::now());
+        None
     }
 }
 
@@ -419,12 +509,13 @@ async fn run(
     engine: &SyncEngine,
     account_id: i64,
     stop: &StopSignal,
-    last_sync: &mut Option<std::time::Instant>,
+    memory: &mut Memory,
 ) -> Result<Stopped, SyncError> {
     let account = db
         .read(move |conn| crate::accounts::store::get(conn, account_id))
         .await?
         .ok_or(SyncError::ShuttingDown)?;
+    memory.email.clone_from(&account.email);
 
     let imap = account
         .imap
@@ -451,13 +542,61 @@ async fn run(
     // this is the one the user is looking at and the one mail arrives in. Everything else is
     // caught by `REFRESH_INTERVAL` above — which is a real timer now, where this comment used
     // to point at a "periodic sync" that did not exist.
-    session.select("INBOX").await?;
+    let there = There::from(&fetch::select(&mut session, "INBOX", None, caps).await?);
+
+    // What was said up to here is in that answer. What is said from here on until the wait has
+    // begun is put aside by async-imap, and has to be looked at below.
+    while session.unsolicited_responses.try_recv().is_ok() {}
+
+    // ---- what nobody was told ---------------------------------------------------------------
+    // Nothing that happened while there was no line will ever be announced.
+    if memory.caught_up != Some(there) && memory.failed < CATCH_UP_TRIES {
+        match what_was_missed(db, engine, account_id, &there).await? {
+            Missed::Nothing => {}
+
+            Missed::Marks(inbox) => {
+                tracing::debug!(account_id, "idle: marks may have changed unannounced");
+                // On a connection of its own, while this one stays: what happens meanwhile is
+                // told when the wait begins, so this cannot go round in circles. Its failures are
+                // for the refresh to make good.
+                let _ = engine.sync_mailboxes(app, db, account_id, &[inbox]).await;
+            }
+
+            Missed::Mail => {
+                let _ = session.logout().await;
+                if let Some(stopped) = memory.begin_sync(account_id, stop).await {
+                    return Ok(stopped);
+                }
+                tracing::info!(account_id, "idle: the Inbox has changed unannounced");
+                app.emit(
+                    "sync:activity",
+                    payload(&Activity {
+                        account_id,
+                        live: true,
+                    }),
+                );
+
+                if let Err(error) = engine.sync_account(app, db, account_id).await {
+                    memory.failed += 1;
+                    return Err(error);
+                }
+                memory.failed = 0;
+                memory.caught_up = Some(there);
+                return Ok(Stopped::ConnectionEnded);
+            }
+        }
+    }
+    memory.failed = 0;
 
     tracing::debug!(account_id, "idling on INBOX");
 
     loop {
-        let mut handle = session.idle();
-        handle.init().await?;
+        let (mut handle, is_told) = begin_wait(session, &there).await?;
+        if is_told {
+            tracing::debug!(account_id, "idle: told of a change as the wait began");
+            session = handle.done().await?;
+            return changed(app, db, engine, account_id, stop, memory, session).await;
+        }
 
         let (waiter, interrupt) = handle.wait_with_timeout(IDLE_REISSUE);
 
@@ -485,48 +624,92 @@ async fn run(
             }
 
             async_imap::extensions::idle::IdleResponse::NewData(_) => {
-                // Coalesce the burst. The server reports our own writes as well as other
-                // people's, so a drain of twenty flags arrives as twenty notifications.
-                tokio::select! {
-                    _ = tokio::time::sleep(DEBOUNCE) => {}
-                    _ = stop.stopped() => return Ok(Stopped::Requested),
-                }
-
-                // Inside the quiet gap the change waits for the gap to end and is synced then.
-                // It used to be dropped: the loop went back to idling, and the server, having
-                // told us once, does not tell us again — so new mail waited for the next
-                // notice or the five-minute refresh (L1).
-                let quiet = still_quiet(*last_sync, std::time::Instant::now());
-                if !quiet.is_zero() {
-                    tracing::debug!(account_id, ?quiet, "idle: change seen inside the quiet gap");
-                    tokio::select! {
-                        _ = tokio::time::sleep(quiet) => {}
-                        _ = stop.stopped() => return Ok(Stopped::Requested),
-                    }
-                }
-                *last_sync = Some(std::time::Instant::now());
-
-                tracing::info!(account_id, "idle: the server reported a change");
-                app.emit(
-                    "sync:activity",
-                    payload(&Activity {
-                        account_id,
-                        live: true,
-                    }),
-                );
-
-                // Dropped before syncing: the sync opens its own connection, and holding this
-                // one selected on INBOX while it works wastes a slot for the whole pass.
-                let _ = session.logout().await;
-
-                // Failures are the sync's business to report, not the watcher's — it has its
-                // own backoff and its own error events.
-                let _ = engine.sync_account(app, db, account_id).await;
-
-                return Ok(Stopped::ConnectionEnded);
+                return changed(app, db, engine, account_id, stop, memory, session).await;
             }
         }
     }
+}
+
+/// Begins the wait, and says whether the server told of a change before it had begun.
+async fn begin_wait<T>(
+    session: async_imap::Session<T>,
+    there: &There,
+) -> Result<(async_imap::extensions::idle::Handle<T>, bool), SyncError>
+where
+    T: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin + std::fmt::Debug + Send,
+{
+    let notices = session.unsolicited_responses.clone();
+    let mut handle = session.idle();
+    handle.init().await?;
+
+    // All of them are taken, or the rest would count for the next wait.
+    let mut is_told = false;
+    while let Ok(notice) = notices.try_recv() {
+        is_told |= missed::is_news(&notice, there);
+    }
+    Ok((handle, is_told))
+}
+
+/// Compares the Inbox with what is held of it here, and if it looks behind, once more when no sync
+/// is on its way: at the start of the app the first one and the watcher begin together.
+async fn what_was_missed(
+    db: &Db,
+    engine: &SyncEngine,
+    account_id: i64,
+    there: &There,
+) -> Result<Missed, SyncError> {
+    let here = missed::here(db, account_id).await?;
+    if missed::missed(there, here.as_ref()) == Missed::Nothing {
+        return Ok(Missed::Nothing);
+    }
+
+    drop(engine.alone(account_id).await);
+    let here = missed::here(db, account_id).await?;
+    Ok(missed::missed(there, here.as_ref()))
+}
+
+/// The server has reported a change: syncs the account, and ends this connection.
+async fn changed(
+    app: &dyn Events,
+    db: &Db,
+    engine: &SyncEngine,
+    account_id: i64,
+    stop: &StopSignal,
+    memory: &mut Memory,
+    mut session: session::ImapSession,
+) -> Result<Stopped, SyncError> {
+    // Coalesce the burst. The server reports our own writes as well as other people's, so a drain
+    // of twenty flags arrives as twenty notifications.
+    tokio::select! {
+        _ = tokio::time::sleep(DEBOUNCE) => {}
+        _ = stop.stopped() => return Ok(Stopped::Requested),
+    }
+
+    // Inside the quiet gap the change waits for the gap to end and is synced then. It used to be
+    // dropped: the loop went back to idling, and the server, having told us once, does not tell us
+    // again — so new mail waited for the next notice or the five-minute refresh (L1).
+    if let Some(stopped) = memory.begin_sync(account_id, stop).await {
+        return Ok(stopped);
+    }
+
+    tracing::info!(account_id, "idle: the server reported a change");
+    app.emit(
+        "sync:activity",
+        payload(&Activity {
+            account_id,
+            live: true,
+        }),
+    );
+
+    // Dropped before syncing: the sync opens its own connection, and holding this one selected on
+    // INBOX while it works wastes a slot for the whole pass.
+    let _ = session.logout().await;
+
+    // Failures are the sync's business to report, not the watcher's — it has its own backoff and
+    // its own error events.
+    let _ = engine.sync_account(app, db, account_id).await;
+
+    Ok(Stopped::ConnectionEnded)
 }
 
 /// How much of the quiet gap after the last IDLE-triggered sync is still to run at `now`.
@@ -642,6 +825,116 @@ mod tests {
 
     /// Long enough that a pause which was going to end on its own would have.
     const STILL_WAITING: Duration = Duration::from_millis(100);
+
+    const LONG: Duration = Duration::from_secs(60);
+    const SHORT: Duration = Duration::from_millis(10);
+
+    /// Whether a wait of a minute is over at once, for the account me@example.org.
+    async fn ends_early(
+        least: Duration,
+        resumed: &mut tokio::sync::watch::Receiver<()>,
+        told: &mut tokio::sync::broadcast::Receiver<String>,
+    ) -> bool {
+        let wait = worth_trying(LONG, least, resumed, told, "me@example.org");
+        tokio::time::timeout(STILL_WAITING, wait).await.is_ok()
+    }
+
+    #[tokio::test]
+    async fn a_long_wait_after_an_outage_ends_when_the_window_asks_or_the_server_answers() {
+        let (resume, mut resumed) = tokio::sync::watch::channel(());
+        let (tell, mut told) = tokio::sync::broadcast::channel(4);
+
+        tell.send("ada@example.org".to_string()).expect("send");
+        assert!(
+            !ends_early(SHORT, &mut resumed, &mut told).await,
+            "somebody else's server says nothing about this one"
+        );
+
+        tell.send("me@example.org".to_string()).expect("send");
+        assert!(
+            ends_early(SHORT, &mut resumed, &mut told).await,
+            "the server let the account in"
+        );
+
+        resume.send_replace(());
+        assert!(
+            ends_early(SHORT, &mut resumed, &mut told).await,
+            "the network is back, says the window"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_reason_to_try_sooner_does_not_make_a_tight_loop() {
+        // A server that lets every sync in and turns the watcher away, for one connection too many.
+        let (resume, mut resumed) = tokio::sync::watch::channel(());
+        let (tell, mut told) = tokio::sync::broadcast::channel(4);
+        resume.send_replace(());
+        tell.send("me@example.org".to_string()).expect("send");
+
+        assert!(!ends_early(LONG / 2, &mut resumed, &mut told).await);
+        assert!(MIN_INTERVAL >= Duration::from_secs(5));
+    }
+
+    /// A session with a server that says exactly this to IDLE.
+    async fn told_by_a_server_that_answers(idle: &'static str) -> bool {
+        use tokio::io::{AsyncBufReadExt as _, AsyncWriteExt as _, BufReader};
+
+        let (here, there) = tokio::io::duplex(4096);
+        tokio::spawn(async move {
+            let (read, mut write) = tokio::io::split(there);
+            let mut lines = BufReader::new(read).lines();
+            write.write_all(b"* OK ready\r\n").await.expect("write");
+            while let Ok(Some(line)) = lines.next_line().await {
+                let tag = line.split(' ').next().unwrap_or_default();
+                let answer = if line.contains("LOGIN") {
+                    format!("{tag} OK in\r\n")
+                } else if line.contains("SELECT") {
+                    format!(
+                        "* 40 EXISTS\r\n* OK [UIDVALIDITY 7] ok\r\n* OK [UIDNEXT 100] ok\r\n{tag} OK done\r\n"
+                    )
+                } else {
+                    idle.to_string()
+                };
+                write.write_all(answer.as_bytes()).await.expect("write");
+            }
+        });
+
+        let mut client = async_imap::Client::new(here);
+        let _greeting = client.read_response().await.expect("greeting");
+        let mut session = client
+            .login("me@example.org", "x")
+            .await
+            .map_err(|(error, _)| error)
+            .expect("LOGIN");
+        let selected = session.select("INBOX").await.expect("SELECT");
+        let there = There::from(&fetch::Selected {
+            uid_validity: 7,
+            uid_next: 100,
+            exists: selected.exists,
+            highest_modseq: None,
+        });
+        begin_wait(session, &there).await.expect("IDLE").1
+    }
+
+    #[tokio::test]
+    async fn what_the_server_says_before_the_wait_has_begun_is_heard() {
+        // RFC 3501 §7 lets it: with whatever it answers next, and it does not say it twice.
+        assert!(told_by_a_server_that_answers("* 41 EXISTS\r\n+ idling\r\n").await);
+        assert!(told_by_a_server_that_answers("* 3 EXPUNGE\r\n+ idling\r\n").await);
+        assert!(told_by_a_server_that_answers("* 3 FETCH (FLAGS (\\Seen))\r\n+ idling\r\n").await);
+
+        assert!(!told_by_a_server_that_answers("+ idling\r\n").await);
+        assert!(
+            !told_by_a_server_that_answers("* 40 EXISTS\r\n+ idling\r\n").await,
+            "the count it gave already"
+        );
+    }
+
+    #[test]
+    fn without_a_way_to_the_server_the_wait_is_shorter_than_the_refresh() {
+        assert!(UNREACHED_CAP < REFRESH_INTERVAL);
+        assert!(UNREACHED_CAP > MIN_INTERVAL);
+    }
 
     #[tokio::test]
     async fn a_resume_that_lands_while_the_failing_attempt_is_in_flight_is_not_lost() {

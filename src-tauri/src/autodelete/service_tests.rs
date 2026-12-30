@@ -277,7 +277,8 @@ fn told(conn: &mut Connection) -> bool {
     let tx = conn.transaction().expect("begin");
     let among = among(None).expect("Sync is on");
     let told = tell(&tx, among, 1, |settings, standing, own| {
-        standing.untold(settings.enabled, own, settings.times.hours)
+        let next = due(settings, standing, &clock::local()).map(|due| due.at);
+        standing.untold(settings.enabled, own, settings.times.hours, next)
     })
     .expect("tell");
     tx.commit().expect("commit");

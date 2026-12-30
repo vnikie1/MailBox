@@ -456,7 +456,8 @@ impl AutoDelete {
     /// moved that the item does not say. Returns whether there is something to send.
     async fn keep_up(&self, account_id: i64) -> Result<bool, DbError> {
         self.tell(account_id, |settings, standing, own| {
-            standing.untold(settings.enabled, own, settings.times.hours)
+            let next = due(settings, standing, &clock::local()).map(|due| due.at);
+            standing.untold(settings.enabled, own, settings.times.hours, next)
         })
         .await
     }

@@ -261,12 +261,19 @@ impl Standing<'_> {
     }
 
     /// Whether this computer, alone until now, has to say when it last ran. The others know nothing
-    /// of it, and nothing of what the user has taken back since.
-    pub fn has_to_speak_up(&self) -> bool {
+    /// of it, and nothing of what the user has taken back since. `next` is when its next run is due.
+    pub fn has_to_speak_up(&self, next: Option<i64>) -> bool {
         !self.is_alone()
             && self.own_last.is_some_and(|last| {
-                self.said_run()
-                    .is_none_or(|cleaned| last - cleaned.at > HOUR)
+                self.said_run().is_none_or(|cleaned| {
+                    last - cleaned.at > HOUR
+                        // It has the job, and its last run moved nothing, which it told nobody while
+                        // it was alone. Runs an hour apart are a few seconds less than that apart as
+                        // often as not, and to the other it would be silent for 70 minutes soon.
+                        || (cleaned.device == self.me
+                            && last > cleaned.at
+                            && next.is_none_or(|next| next - cleaned.at > HOUR))
+                })
             })
     }
 
@@ -331,10 +338,11 @@ impl Standing<'_> {
         enabled: bool,
         own: &[Mark],
         hours: Option<i64>,
+        next: Option<i64>,
     ) -> Option<(Cleaned, Option<i64>)> {
         let last = self.own_last.filter(|_| enabled);
         // It ran while it was alone, and there is somebody now who has to know when.
-        let speaks_up = self.has_to_speak_up()
+        let speaks_up = self.has_to_speak_up(next)
             || (self.has_company && self.cleaned.is_none() && !own.is_empty());
 
         match last {

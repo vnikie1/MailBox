@@ -59,24 +59,14 @@ impl Backoff {
 
     /// The next delay to wait, with jitter applied, and advances the attempt counter.
     pub fn next_delay(&mut self) -> Duration {
-        let delay = self.jittered(rand::random::<f64>());
-        self.attempts = self.attempts.saturating_add(1);
-        delay
+        self.next_delay_within(CAP)
     }
 
-    /// The jitter calculation, with the random draw passed in so it can be tested.
-    ///
-    /// `roll` is in `0.0..1.0`.
-    fn jittered(&self, roll: f64) -> Duration {
-        let nominal = self.nominal().as_secs_f64();
-        let spread = nominal * JITTER;
-
-        // roll 0.0 → nominal - spread, roll 1.0 → nominal + spread.
-        let seconds = nominal - spread + (roll.clamp(0.0, 1.0) * spread * 2.0);
-
-        // Never below a quarter-second, however the arithmetic lands: a delay of zero is a
-        // tight retry loop by another name, which the spec rules out explicitly.
-        Duration::from_secs_f64(seconds.max(0.25))
+    /// `next_delay` with a lower ceiling, for a failure that never got as far as the server.
+    pub fn next_delay_within(&mut self, cap: Duration) -> Duration {
+        let delay = spread(self.nominal().min(cap), rand::random::<f64>());
+        self.attempts = self.attempts.saturating_add(1);
+        delay
     }
 
     /// Called after a successful connection. The next failure starts from one second again.
@@ -96,9 +86,45 @@ impl Backoff {
     }
 }
 
+/// The jitter calculation, with the random draw passed in so it can be tested.
+///
+/// `roll` is in `0.0..1.0`.
+fn spread(nominal: Duration, roll: f64) -> Duration {
+    let nominal = nominal.as_secs_f64();
+    let spread = nominal * JITTER;
+
+    // roll 0.0 → nominal - spread, roll 1.0 → nominal + spread.
+    let seconds = nominal - spread + (roll.clamp(0.0, 1.0) * spread * 2.0);
+
+    // Never below a quarter-second, however the arithmetic lands: a delay of zero is a
+    // tight retry loop by another name, which the spec rules out explicitly.
+    Duration::from_secs_f64(seconds.max(0.25))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    impl Backoff {
+        fn jittered(&self, roll: f64) -> Duration {
+            spread(self.nominal(), roll)
+        }
+    }
+
+    #[test]
+    fn a_lower_ceiling_holds_however_long_it_has_been_failing_and_still_spreads() {
+        let least = Duration::from_secs(45);
+        let most = Duration::from_secs(75);
+        let mut backoff = Backoff { attempts: 20 };
+        let mut seen = std::collections::HashSet::new();
+        for _ in 0..50 {
+            let delay = backoff.next_delay_within(Duration::from_secs(60));
+            assert!((least..=most).contains(&delay), "{delay:?}");
+            seen.insert(delay);
+        }
+        assert!(seen.len() > 1, "two accounts would come back together");
+        assert_eq!(backoff.attempts(), 70, "each of them counted");
+    }
 
     #[test]
     fn the_curve_doubles_from_one_second_and_stops_at_five_minutes() {
