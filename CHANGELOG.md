@@ -12123,8 +12123,16 @@ Asked: _"yes publish the commits to github, the file is uploaded"_, after _"subm
   description, the release notes and seventeen product features were entered from `store/README.md`, read back after a
   reload and matched to it by hash.
 
+### Incidents
+
+- **GitHub's checks failed on the push**, on clippy: the Rust there is newer than the one here and calls
+  `AtomicUsize::fetch_update` deprecated. One test used it (`tests/autodelete_gate.rs`), and nothing of the app does, so the
+  package in certification is not touched by it. The test does without it now. The checks here pass with 1.98
+  and could not have shown it.
+
 ### Notes
 
+- The same newer Rust says that `pdf-extract` in `Cargo.toml` is not used. A warning, looked at no further.
 - The listing in Partner Center was exactly the one in this repository before it was changed.
 - Not tried: whether the app password of the reviewers' test account still works. It is the publisher's to look at.
 - Microsoft's survey was closed without an answer.

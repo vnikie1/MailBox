@@ -717,12 +717,9 @@ impl Door {
         let turned_away = Arc::clone(&shut);
         tokio::spawn(async move {
             while let Ok((mut app, _)) = listener.accept().await {
-                let is_shut = turned_away
-                    .fetch_update(Ordering::SeqCst, Ordering::SeqCst, |left| {
-                        left.checked_sub(1)
-                    })
-                    .is_ok();
-                if is_shut {
+                // Only this loop takes any away.
+                if turned_away.load(Ordering::SeqCst) > 0 {
+                    turned_away.fetch_sub(1, Ordering::SeqCst);
                     continue;
                 }
                 tokio::spawn(async move {
