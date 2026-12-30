@@ -12109,3 +12109,22 @@ Asked: _"Yes commit the changes and install the new version and submit it to the
 - With the Settings window open, closing the main window leaves the app running. 1.0.4 does the same.
 - **The App Certification Kit was not run**, for the reason given for 1.0.4: it needs administrator rights, and the
   package installed in place of the publisher's own copy.
+
+## 2026-12-30 — 1.0.5 submitted to the Store
+
+Asked: _"yes publish the commits to github, the file is uploaded"_, after _"submit it to the Microsoft app store too"_.
+
+### Changed
+
+- **The source is on GitHub**, `main` at `b928a03`, the nine commits since 1.0.4. It went first: the privacy page says that
+  what it claims about Windows can be checked there.
+- **Submission 7 (1.0.5.0) was sent for certification** at about 17:27 local time (11:57 UTC). It publishes by itself
+  when it passes; 1.0.4 stays in the Store until then. The package was dragged in by the publisher; the
+  description, the release notes and seventeen product features were entered from `store/README.md`, read back after a
+  reload and matched to it by hash.
+
+### Notes
+
+- The listing in Partner Center was exactly the one in this repository before it was changed.
+- Not tried: whether the app password of the reviewers' test account still works. It is the publisher's to look at.
+- Microsoft's survey was closed without an answer.

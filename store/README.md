@@ -73,7 +73,7 @@ three months without a submission. Submit before **25 November 2026**, or re-res
 
 | | |
 | --- | --- |
-| File | `src-tauri/target/msix/Halcyon_1.0.5.0_x64.msix` (11,315,013 bytes, built 2026-12-30 with Auto-Delete and Sync in it; **ready, not submitted**, see below). Before it: 1.0.4.0 (10,506,438 bytes, submission 6 on 2026-12-26, live the same day), 1.0.3.0 (10,505,384 bytes, submission 5 on 2026-11-27; passed, and installed from the Store on the publisher's PC on 2026-12-22), 1.0.2.0 (10,498,915 bytes, submission 4 on 2026-11-25, live in the Store by 2026-11-26), 1.0.1.0 and 1.0.0.0. All **unsigned**, which is what the Store wants: Microsoft signs it on ingestion |
+| File | `src-tauri/target/msix/Halcyon_1.0.5.0_x64.msix` (11,315,013 bytes, built 2026-12-30 with Auto-Delete and Sync in it; **submission 7, sent for certification the same day**, see below). Before it: 1.0.4.0 (10,506,438 bytes, submission 6 on 2026-12-26, live the same day), 1.0.3.0 (10,505,384 bytes, submission 5 on 2026-11-27; passed, and installed from the Store on the publisher's PC on 2026-12-22), 1.0.2.0 (10,498,915 bytes, submission 4 on 2026-11-25, live in the Store by 2026-11-26), 1.0.1.0 and 1.0.0.0. All **unsigned**, which is what the Store wants: Microsoft signs it on ingestion |
 | Built by | `powershell -ExecutionPolicy Bypass -File tools/make-msix.ps1` (updater compiled out, checked in the binary) |
 | Identity | `Unikie1.HalcyonMail` · `CN=AFB09E9D-38C1-4779-9510-AF7E1F2C78F4` · `Unikie1` · `1.0.5.0` · x64 |
 | Minimum OS | Windows 11 (10.0.22000.0) |
@@ -81,9 +81,10 @@ three months without a submission. Submit before **25 November 2026**, or re-res
 Every later submission needs a higher version: bump `version` in `src-tauri/tauri.conf.json` and
 rebuild. `make-msix.ps1` reads it from there.
 
-**Submission 7, for 1.0.5.0: nothing is in Partner Center yet.** What goes into it:
+**Submission 7, for 1.0.5.0: submitted on 2026-12-30 at about 17:27 local time (11:57 UTC)**, on the publisher's word. It
+publishes by itself when it passes. What went into it:
 
-1. **First, outside Partner Center:** the source pushed, because the privacy page says it is published. The page
+1. **First, outside Partner Center:** the source was pushed, because the privacy page says it is published. The page
    itself is version 1.5 since 2026-12-30 and covers Sync and Auto-Delete.
 2. **The package**, dragged in by the publisher: `Halcyon_1.0.5.0_x64.msix`, 829,253 bytes over the 10 MiB
    the browser extension can upload. SHA-256
@@ -93,9 +94,9 @@ rebuild. `make-msix.ps1` reads it from there.
    Auto-Delete and Sync in them for the first time.
 4. **The screenshots stay.** Nothing they show has changed.
 5. **The reviewers' steps stay as they are** (§6, the 1.0.3 text). Every step was walked in this package on
-   2026-12-30 up to the app password box. Check that both Credentials rows are still there and that the test
-   account's app password has not been deleted.
-6. **`runFullTrust`**: check that its text carried over, once the package is in. It is still true: Auto-Delete runs
+   2026-12-30 up to the app password box. Both Credentials rows were there. Whether the test
+   account's app password still works was not tried: only the publisher can.
+6. **`runFullTrust`**: its text carried over, matched by hash, as were all the others after a reload. It is still true: Auto-Delete runs
    in the app while it is open, and not as a background service.
 
 **Submission 6, for 1.0.4.0: submitted on 2026-12-26 at 13:40 local time (08:10 UTC)**, on the publisher's word. It
