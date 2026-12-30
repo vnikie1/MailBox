@@ -22,6 +22,10 @@ and your provider, and no analytics of any kind.
   `has:attachment` and date ranges, over a hundred thousand messages without waiting.
 - **Rules, smart mailboxes, VIPs, junk filtering** — the organising machinery Mail has, running
   locally.
+- **Auto-Delete.** Mail from the senders you choose goes to the Bin by itself, at the times you set.
+  Flagged mail stays, and nothing is ever erased.
+- **Settings that follow you.** Rules, signatures and the rest are the same on all your computers, by way
+  of an encrypted file in your own mailbox. Or save them to a file.
 - **Undo.** Archive, move, delete, flag, mark read, run rules: <kbd>Ctrl</kbd>+<kbd>Z</kbd> puts
   it back. Send has a hold you can cancel.
 - **Import** from Thunderbird, mbox and Outlook `.pst`; **export** to mbox or a folder of

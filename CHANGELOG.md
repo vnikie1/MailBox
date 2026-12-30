@@ -12074,3 +12074,38 @@ Found by the Mac's session, which asked how the PC hears of news. The user wante
 
 - Windows telling the app that the network is back was there already (`useSync.ts`), and starts a sync. What was open
   is every loss Windows does not see: a router without a line, a Wi-Fi that changes its access point.
+
+## 2026-12-30 — 1.0.5 built and packaged for the Store; not submitted
+
+Asked: _"Yes commit the changes and install the new version and submit it to the Microsoft app store too."_
+
+### Changed
+
+- **Version 1.0.5**: Sync, Auto-Delete, and what was fixed with them. `Halcyon_1.0.5.0_x64.msix`, 11,315,013 bytes,
+  unsigned as the Store wants, the updater compiled out and checked in the binary.
+- **The privacy policy is version 1.5.** It said that nothing runs on a schedule but the mail sync and that nothing
+  stored here is uploaded, and with Auto-Delete and Sync neither is so. The page on the site covers the Mac app too
+  now; it was written and published by the Mac's session, on the user's word. `PRIVACY.md` and `SECURITY.md` have
+  the page's words. A draft of this side's was dropped for it, so that there is one policy and not two.
+- `store/README.md`: the release notes for 1.0.5, Auto-Delete and Sync in the description and the product features,
+  and submission 7 as a list. `README.md` names both.
+
+### Verified
+
+- **The package**, unpacked beside 1.0.4's: the same 59 files, a manifest that differs in the version alone, and the
+  executable that was built. Nothing of Halcyon Dev or Halcyon Test is in it, nor the clock that can run fast.
+- **The app run from the unpacked package.** As a new user, every step the reviewers are given, up to the app password
+  box. As an upgrade, over a store 1.0.4 had filled from the test server: all 40 messages, the database sound, Sync
+  and Auto-Delete there and off, no warnings. With made-up mail only this time.
+- **What is about to be public** was searched for addresses, recovery codes, keys and names, in every commit since the
+  last push. The two files the Mac app had written were opened: made-up addresses only.
+
+### Incidents
+
+- The first upgrade run signed in to nothing: the script had put the password under the wrong name. Repeated.
+
+### Notes
+
+- With the Settings window open, closing the main window leaves the app running. 1.0.4 does the same.
+- **The App Certification Kit was not run**, for the reason given for 1.0.4: it needs administrator rights, and the
+  package installed in place of the publisher's own copy.
